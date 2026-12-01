@@ -47,6 +47,15 @@ body{background:var(--bg);color:var(--ink);min-height:100vh;font-size:14px}
 /* ============ ESTRUTURA ============ */
 .wrap{display:grid;grid-template-columns:280px 1fr;gap:20px;max-width:1360px;margin:20px auto 60px;padding:0 24px;align-items:start}
 .side{position:sticky;top:88px;display:flex;flex-direction:column;gap:16px}
+/* a barra lateral cabe na tela (abaixo do topo) e SÓ a lista de projetos rola, dentro do quadro:
+   antes, com a lista maior que a tela, a rolagem movia primeiro o projeto aberto e só depois a lista.
+   --topo = altura real do topo (muda quando o topo quebra em 2 linhas), medida no script. */
+.side{top:calc(var(--topo,68px) + 20px);max-height:calc(100vh - var(--topo,68px) - 40px)}
+.side>.panel{flex:none}
+.side>.ppanel{flex:0 1 auto;min-height:0;display:flex;flex-direction:column}
+.ppanel>.pbody{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.ppanel .plist{flex:1 1 auto;min-height:120px;overflow-y:auto;overscroll-behavior:contain;
+  scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 .main{min-width:0;display:flex;flex-direction:column;gap:20px}
 
 .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
@@ -182,7 +191,8 @@ table.et{width:100%;border-collapse:collapse}
   .pitem.entra{animation:none}
   .toast,.toast.show{transform:translateX(-50%)}
 }
-@media(max-width:1020px){.wrap{grid-template-columns:1fr}.side{position:static}
+@media(max-width:1020px){.wrap{grid-template-columns:1fr}.side{position:static;max-height:none}
+  .ppanel .plist{overflow:visible;min-height:0}
   .c6,.c4,.c3{grid-column:span 12}.thumbs{grid-template-columns:repeat(2,1fr)}}
 
 /* =====================================================================
@@ -433,7 +443,7 @@ input.erro{border-color:#D9483B!important;box-shadow:0 0 0 3px rgba(217,72,59,.1
 <div class="wrap">
   <!-- ================= SIDEBAR ================= -->
   <div class="side">
-    <div class="panel">
+    <div class="panel ppanel">
       <div class="phead"><b>Portfólio</b><span class="hint" id="pcount"></span></div>
       <div class="pbody" style="padding:14px 12px 16px">
         <div class="plist" id="plist"></div>
@@ -2299,6 +2309,18 @@ function renderList() {
     return cab + (itens.length ? itens.map(({ p, i }, k) => itemProjeto(p, i, arq, _grupoAbrindo === gr.id ? k : null)).join("")
                                : `<div class="pvazio">Nenhum projeto em andamento</div>`);
   }).join("");
+  mostraSelecionado();
+}
+// a lista rola sozinha: se o projeto selecionado mudou e ficou fora da área visível, rola só a lista até ele
+let _selMostrado = null;
+function mostraSelecionado() {
+  if (_selMostrado === state.sel) return;
+  _selMostrado = state.sel;
+  const box = document.getElementById("plist"), el = box.querySelector(".pitem.sel");
+  if (!el || box.scrollHeight <= box.clientHeight) return;
+  const b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.top < b.top) box.scrollTop -= b.top - r.top + 8;
+  else if (r.bottom > b.bottom) box.scrollTop += r.bottom - b.bottom + 8;
 }
 // Enter/Espaço ativam elementos clicáveis que não são <button>
 function teclaAtiva(ev, fn) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); fn(); } }
@@ -2602,6 +2624,12 @@ function aplicaLogo() {
 }
 function renderAll() { renderList(); renderForm(); }
 aplicaLogo();
+(function medeTopo() {
+  const tb = document.querySelector(".topbar"); if (!tb) return;
+  const mede = () => document.documentElement.style.setProperty("--topo", tb.offsetHeight + "px");
+  mede();
+  if (window.ResizeObserver) new ResizeObserver(mede).observe(tb); else window.addEventListener("resize", mede);
+})();
 renderAll();
 if (window.Nuvem) Nuvem.iniciar();
 </script>
