@@ -125,6 +125,9 @@ análise: o plano gratuito ainda comporta? O objetivo é avisar com antecedênci
   continua grátis com o repositório público. Domínio próprio é opcional.
 - Ponto de partida (01/12/2026): banco 19 MB (3,8%), 4 usuários, 35 projetos ativos, 37 fotos (5,5 MB),
   site 1,8 MB. O projeto antigo dos EUA ocupa 1 das 2 vagas de projeto gratuito.
+  Egress (25/11 a 01/12, 2 pessoas usando): ~146 MB na semana. 84 MB vieram da migração em 25/11; dia
+  típico ~19 MB; dia de muita edição ~46 MB. Projeção: ~0,4 a 1 GB/mês (8 a 20% de 5 GB). Com mais
+  usuários ativos, o egress cresce junto (estimativa de 0,8 a 2 GB/mês com 4 a 5 pessoas).
 
 ## Cuidados conhecidos
 - `#logoFallback` e `#wmFallback` precisam existir no HTML (usados por `aplicaLogo()`).
