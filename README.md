@@ -54,6 +54,7 @@ e funciona até offline.
 | 🔎 | **Pesquisa de mercado** | Link clicável direto no slide do projeto. |
 | ⬇️ | **Gerar PowerPoint** | `.pptx` nativo, editável, com transições *fade* e entradas em cascata. Slides completos só dos projetos em andamento, mais um **resumo** dos pausados, finalizados e cancelados. |
 | ☁️ | **Nuvem da equipe** | Login com e-mail e senha; o portfólio é compartilhado e salvo automaticamente no Supabase, com aviso de edição simultânea e lixeira. |
+| 🙋 | **Primeiro acesso** | Na primeira entrada, a pessoa informa **nome**, **setor** e **função** e pode trocar a senha provisória por uma só dela. Tudo editável depois em *Minha conta*. |
 | 🧾 | **Histórico auditável** | Quem fez o quê e quando, com o "de → para" de cada campo, gravado pelo servidor e imutável. Motivo obrigatório ao pausar ou cancelar. |
 | 💾 | **Funciona offline** | Cópia local no próprio navegador (IndexedDB, comporta centenas de MB com fotos); sincroniza ao reconectar. Modo "só neste computador" e **Exportar/Importar dados** (JSON) como backup. |
 | ✨ | **Animação de entrada** | A caligrafia "Divine" desenhada em dourado a cada acesso, com botão **Pular**. |
@@ -83,11 +84,17 @@ e funciona até offline.
 ## 🧭 Como usar
 
 1. Acesse **[oleodias.github.io/divine-example](https://oleodias.github.io/divine-example/)** e entre com o seu
-   e-mail e senha (o administrador cria os acessos).
+   e-mail e senha (o administrador cria os acessos). No **primeiro acesso**, informe seu nome, setor e função
+   e, se quiser, crie a sua própria senha.
 2. Escolha um projeto no **Portfólio** (ou clique em **+ Novo projeto**).
 3. Preencha identificação, etapas, pendências, fotos e orçamento.
 4. Informe o **Ciclo da reunião** (ex.: *Julho / 2026*), que vai para a capa.
 5. Clique em **⬇ Gerar PowerPoint** e pronto!
+
+<div align="center">
+<img src="docs/img/primeiro-acesso.jpg" alt="Tela de primeiro acesso" width="320">
+<br><sub><i>Primeiro acesso: nome, setor, função e senha própria</i></sub>
+</div>
 
 > 💡 **Dica:** tudo é salvo sozinho na nuvem — o topo mostra **"Salvo na nuvem"**. Sem internet, o editor
 > continua funcionando e envia as alterações quando a conexão voltar. **Exportar dados** segue disponível como backup.
@@ -134,7 +141,8 @@ As mudanças entram por *Pull Request* e cada versão estável recebe uma *tag*
 ### ☁️ Nuvem (Supabase)
 - Projeto Supabase na região **South America (São Paulo)**; endereço e chave **pública** em `editor/divine_nuvem.js`.
 - Banco, regras de segurança e auditoria: `supabase/schema.sql` (rodar no SQL Editor; pode rodar de novo).
-- Usuários: cadastro público desligado — o administrador cria em *Authentication → Users*.
+- Usuários: cadastro público desligado — o administrador cria em *Authentication → Users*. No primeiro login,
+  a pessoa preenche nome, setor e função (seção 8 do `schema.sql`) e, se for usuário novo, pode trocar a senha.
 - Plano gratuito pausa após 7 dias sem uso: `.github/workflows/supabase-ativo.yml` (todo dia) e um
   agendamento externo (cron-job.org) chamam `manter_ativo()`.
 - Login e cópia local são guardados **por projeto**: trocar de projeto Supabase pede um novo login, sem
