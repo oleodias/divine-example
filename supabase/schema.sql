@@ -328,3 +328,30 @@ language sql volatile security definer set search_path = public as $$
 $$;
 revoke all on function public.manter_ativo() from public;
 grant execute on function public.manter_ativo() to anon, authenticated;
+
+-- =====================================================================
+-- 8) PRIMEIRO ACESSO — na primeira vez que entra, cada pessoa informa
+-- o nome (é o que aparece no histórico), o setor e a função (texto
+-- livre) e, se for usuário novo, pode trocar a senha provisória.
+-- configurado_em vazio = a tela de primeiro acesso aparece no login.
+-- pedir_senha: só para quem ainda não tinha entrado quando este trecho
+-- rodou (quem já usa o sistema vê a tela só para nome/setor/função).
+-- Pode rodar de novo: não altera quem já preencheu.
+-- =====================================================================
+alter table public.membros add column if not exists setor          text not null default '';
+alter table public.membros add column if not exists funcao         text not null default '';
+alter table public.membros add column if not exists configurado_em timestamptz;
+alter table public.membros add column if not exists pedir_senha    boolean;
+
+update public.membros m set pedir_senha = (u.last_sign_in_at is null)
+from auth.users u where u.id = m.user_id and m.pedir_senha is null;
+update public.membros set pedir_senha = true where pedir_senha is null;   -- membro sem usuário (não deve existir)
+alter table public.membros alter column pedir_senha set default true;
+alter table public.membros alter column pedir_senha set not null;
+
+-- cada um só altera o PRÓPRIO registro (regra "membros: editar o proprio nome", seção 5)
+-- e só estas colunas. O Supabase dá permissão na tabela inteira por padrão: sem o revoke,
+-- a liberação por coluna não restringe nada (e-mail e pedir_senha ficariam alteráveis).
+-- O revoke da tabela também tira as permissões por coluna, por isso o grant vem depois.
+revoke update on public.membros from authenticated;
+grant update (nome, setor, funcao, configurado_em) on public.membros to authenticated;

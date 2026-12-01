@@ -72,6 +72,10 @@ Formato: `<tipo>(<escopo opcional>): <descrição>`
   conflito vira cópia "(sua versão)". Excluir = lixeira (`excluido_em`); só some ao esvaziar.
 - Usuários: cadastro público desligado; o admin cria em Authentication → Users → Add user
   (Auto Confirm). Todo usuário criado vira membro (trigger `novo_membro`).
+- **Primeiro acesso** (seção 8 do `schema.sql`): `membros.configurado_em` vazio → após o login aparece a tela de
+  nome (obrigatório), setor e função (texto livre). `pedir_senha` mostra "Crie a sua senha" (opcional) só para quem
+  ainda não tinha entrado quando o SQL rodou. Sem os campos novos no banco, o editor segue como antes (fallback).
+  Sem internet ao salvar, aparece "Fazer depois" (a tela volta no próximo acesso). Testes: Supabase simulado.
 - Modo "só neste computador" continua existindo (chave `divine_editor_v1` no localStorage).
 - Login (`divine_auth_<ref>`) e cópia local (`copia_<ref>`) são guardados **por projeto** Supabase (`<ref>` =
   subdomínio da URL): trocar de projeto pede novo login e nunca mistura dados. Sessão recusada pelo servidor
