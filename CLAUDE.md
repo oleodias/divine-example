@@ -42,7 +42,8 @@ Formato: `<tipo>(<escopo opcional>): <descrição>`
 
 ### Pull Requests
 - Título no mesmo padrão dos commits.
-- Descrição com: **O que muda**, **Por quê** e **Impacto/segurança** (o que NÃO foi alterado).
+- Descrição com: **O que muda**, **Por quê**, **Impacto/segurança** (o que NÃO foi alterado) e **Capacidade**
+  (impacto no plano gratuito; ver "Capacidade e custos").
 - Versões estáveis recebem tag/release (`vX.Y-estavel`, ex.: `v1.0-estavel`).
 
 ## Arquitetura (resumo)
@@ -102,6 +103,28 @@ Formato: `<tipo>(<escopo opcional>): <descrição>`
 - Eventos do editor ficam numa fila no `divine_nuvem_meta` (funciona offline) e são descartados ao
   sair da conta, para nunca serem enviados no nome de outra pessoa.
 - Para valer, cada pessoa precisa usar o **próprio login**.
+
+## Capacidade e custos (decisão do Leonardo)
+O sistema vai escalar para mais pessoas da Divine. **Toda mudança** (código, dados, fotos, usuários) vem com uma
+análise: o plano gratuito ainda comporta? O objetivo é avisar com antecedência quando for preciso levar os custos
+à gerente da Divine.
+- Limites gratuitos de referência (**conferir em supabase.com/pricing e na documentação do GitHub Pages**, mudam):
+  - Supabase: banco **500 MB**, tráfego de saída (egress) **5 GB/mês**, 50.000 usuários ativos/mês, 2 projetos;
+    pausa após 7 dias sem uso e não tem backup.
+  - GitHub Pages (repositório público): site até 1 GB, ~100 GB/mês de tráfego.
+- Medir: `supabase/uso.sql` (só leitura; espaço, usuários, fotos). O **egress não aparece via SQL**:
+  ver no painel do Supabase, em Organization → Usage.
+- Toda PR traz a linha **Capacidade**: impacto em banco, egress, usuários e site ("sem impacto" vale) e,
+  quando a mudança envolver dados, fotos ou usuários, a % de uso atual.
+- Níveis de alerta em qualquer limite: **50%** → avisar o Leonardo e propor otimização; **70%** → preparar o
+  material de custos para a gerente; **80%** → decidir entre otimizar e migrar para o plano pago.
+- Ponto de atenção principal: **egress**. As fotos ficam dentro do registro do projeto (base64). Cada salvamento
+  envia o projeto inteiro, e cada editor aberto (inclusive o de quem editou) baixa o projeto inteiro de novo na
+  verificação seguinte (a cada 30 s). Solução técnica antes de pagar: fotos no Storage ("Fase 2").
+- Custo de referência: Supabase Pro ~US$ 25/mês por organização, com backup diário e sem pausa. O GitHub Pages
+  continua grátis com o repositório público. Domínio próprio é opcional.
+- Ponto de partida (01/12/2026): banco 19 MB (3,8%), 4 usuários, 35 projetos ativos, 37 fotos (5,5 MB),
+  site 1,8 MB. O projeto antigo dos EUA ocupa 1 das 2 vagas de projeto gratuito.
 
 ## Cuidados conhecidos
 - `#logoFallback` e `#wmFallback` precisam existir no HTML (usados por `aplicaLogo()`).
