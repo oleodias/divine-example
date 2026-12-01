@@ -116,6 +116,7 @@ e funciona até offline.
 │   ├── divine_nuvem.js         ← login, sincronização com o Supabase, lixeira e histórico
 │   └── migra_dados.py          ← converte backups antigos para o formato atual
 ├── supabase/schema.sql         ← banco: tabelas, regras de segurança e auditoria (rodar no SQL Editor)
+├── supabase/uso.sql            ← consulta só de leitura: quanto do plano gratuito está em uso
 ├── apresentacao/               ← modelo estático em Python (python-pptx)
 ├── assets/                     ← arquivos originais da marca (logo, capa, caligrafia)
 └── docs/img/                   ← imagens deste README
@@ -147,6 +148,8 @@ As mudanças entram por *Pull Request* e cada versão estável recebe uma *tag*
   agendamento externo (cron-job.org) chamam `manter_ativo()`.
 - Login e cópia local são guardados **por projeto**: trocar de projeto Supabase pede um novo login, sem
   misturar dados.
+- Capacidade do plano gratuito: `supabase/uso.sql` (só leitura) mostra o espaço usado; limites, níveis de
+  alerta e custos de referência estão em "Capacidade e custos" no `CLAUDE.md`.
 
 ---
 
