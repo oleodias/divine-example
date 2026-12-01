@@ -109,11 +109,12 @@ O sistema vai escalar para mais pessoas da Divine. **Toda mudança** (código, d
 análise: o plano gratuito ainda comporta? O objetivo é avisar com antecedência quando for preciso levar os custos
 à gerente da Divine.
 - Limites gratuitos de referência (**conferir em supabase.com/pricing e na documentação do GitHub Pages**, mudam):
-  - Supabase: banco **500 MB**, tráfego de saída (egress) **5 GB/mês**, 50.000 usuários ativos/mês, 2 projetos;
-    pausa após 7 dias sem uso e não tem backup.
+  - Supabase (cotas valem para a organização inteira, exceto o banco): banco **500 MB por projeto**, tráfego de
+    saída (egress) **5 GB/mês**, 50.000 usuários ativos/mês, Storage 1 GB, Log Ingest 5 GB, Log Query 1.000 GB;
+    2 projetos ativos (projeto **pausado não conta**). Pausa após 7 dias sem uso e não tem backup.
   - GitHub Pages (repositório público): site até 1 GB, ~100 GB/mês de tráfego.
 - Medir: `supabase/uso.sql` (só leitura; espaço, usuários, fotos). O **egress não aparece via SQL**:
-  ver no painel do Supabase, em Organization → Usage.
+  ver no painel do Supabase, em Organization → Usage (o "Database Size" de lá soma todos os projetos).
 - Toda PR traz a linha **Capacidade**: impacto em banco, egress, usuários e site ("sem impacto" vale) e,
   quando a mudança envolver dados, fotos ou usuários, a % de uso atual.
 - Níveis de alerta em qualquer limite: **50%** → avisar o Leonardo e propor otimização; **70%** → preparar o
@@ -128,6 +129,8 @@ análise: o plano gratuito ainda comporta? O objetivo é avisar com antecedênci
   Egress (25/11 a 01/12, 2 pessoas usando): ~146 MB na semana. 84 MB vieram da migração em 25/11; dia
   típico ~19 MB; dia de muita edição ~46 MB. Projeção: ~0,4 a 1 GB/mês (8 a 20% de 5 GB). Com mais
   usuários ativos, o egress cresce junto (estimativa de 0,8 a 2 GB/mês com 4 a 5 pessoas).
+  Painel em 01/12: egress 0,155 GB (3%), 3 usuários ativos, Log Query 45,7 GB (4,6%), Log Ingest 0,004 GB,
+  Storage 0 GB.
 
 ## Cuidados conhecidos
 - `#logoFallback` e `#wmFallback` precisam existir no HTML (usados por `aplicaLogo()`).
