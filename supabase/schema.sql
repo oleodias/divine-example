@@ -350,4 +350,8 @@ alter table public.membros alter column pedir_senha set default true;
 alter table public.membros alter column pedir_senha set not null;
 
 -- cada um só altera o PRÓPRIO registro (regra "membros: editar o proprio nome", seção 5)
+-- e só estas colunas. O Supabase dá permissão na tabela inteira por padrão: sem o revoke,
+-- a liberação por coluna não restringe nada (e-mail e pedir_senha ficariam alteráveis).
+-- O revoke da tabela também tira as permissões por coluna, por isso o grant vem depois.
+revoke update on public.membros from authenticated;
 grant update (nome, setor, funcao, configurado_em) on public.membros to authenticated;
