@@ -41,10 +41,11 @@ body{background:var(--bg);color:var(--ink);min-height:100vh;font-size:14px}
 .side{position:sticky;top:88px;display:flex;flex-direction:column;gap:16px}
 /* a barra lateral cabe na tela (abaixo do topo) e SÓ a lista de projetos rola, dentro do quadro:
    antes, com a lista maior que a tela, a rolagem movia primeiro o projeto aberto e só depois a lista.
-   --topo = altura real do topo (muda quando o topo quebra em 2 linhas), medida no script. */
-.side{top:calc(var(--topo,68px) + 20px);max-height:calc(100vh - var(--topo,68px) - 40px)}
+   --topo = altura real do topo (muda quando o topo quebra em 2 linhas), medida no script.
+   O portfólio ocupa a lateral inteira (o ciclo da capa é escolhido ao clicar em "Gerar PowerPoint"). */
+.side{top:calc(var(--topo,68px) + 20px);height:calc(100vh - var(--topo,68px) - 40px)}
 .side>.panel{flex:none}
-.side>.ppanel{flex:0 1 auto;min-height:0;display:flex;flex-direction:column}
+.side>.ppanel{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
 .ppanel>.pbody{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
 .ppanel .plist{flex:1 1 auto;min-height:120px;overflow-y:auto;overscroll-behavior:contain;
   scrollbar-width:thin;scrollbar-color:var(--line) transparent}
@@ -183,7 +184,7 @@ table.et{width:100%;border-collapse:collapse}
   .pitem.entra{animation:none}
   .toast,.toast.show{transform:translateX(-50%)}
 }
-@media(max-width:1020px){.wrap{grid-template-columns:1fr}.side{position:static;max-height:none}
+@media(max-width:1020px){.wrap{grid-template-columns:1fr}.side{position:static;max-height:none;height:auto}
   .ppanel .plist{overflow:visible;min-height:0}
   .c6,.c4,.c3{grid-column:span 12}.thumbs{grid-template-columns:repeat(2,1fr)}}
 
