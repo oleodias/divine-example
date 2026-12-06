@@ -53,6 +53,7 @@ e funciona até offline.
 | 🖼️ | **Galeria de fotos** | Layout justificado que **respeita a proporção** de cada imagem, sem distorcer. |
 | 🔎 | **Pesquisa de mercado** | Link clicável direto no slide do projeto. |
 | ⬇️ | **Gerar PowerPoint** | `.pptx` nativo, editável, com transições *fade* e entradas em cascata. Slides completos só dos projetos em andamento, mais um **resumo** dos pausados, finalizados e cancelados. |
+| 📐 | **Slides que se ajustam ao texto** | Cada texto é medido antes de montar o slide. Caixa vazia fica compacta e cede o espaço; o que não couber segue num slide de **continuação**, sem cortar nada e sem fonte ilegível. |
 | ☁️ | **Nuvem da equipe** | Login com e-mail e senha; o portfólio é compartilhado e salvo automaticamente no Supabase, com aviso de edição simultânea e lixeira. |
 | 🙋 | **Primeiro acesso** | Na primeira entrada, a pessoa informa **nome**, **setor** e **função** e pode trocar a senha provisória por uma só dela. Tudo editável depois em *Minha conta*. |
 | 🧾 | **Histórico auditável** | Quem fez o quê e quando, com o "de → para" de cada campo, gravado pelo servidor e imutável. Motivo obrigatório ao pausar ou cancelar. |
@@ -78,6 +79,16 @@ e funciona até offline.
 <td width="50%"><img src="docs/img/slide-4.jpg" alt="Resumo do portfólio"><br><sub><b>Resumo:</b> pausados, finalizados e cancelados</sub></td>
 </tr>
 </table>
+
+**Textos longos não saem do slide.** O gerador mede cada texto e ajusta o layout:
+
+- **Pendências, próximas ações e observações:** a caixa vazia vira uma linha compacta ("Nenhuma pendência") e o
+  espaço vai para quem tem conteúdo.
+- **Nome do projeto, responsável, etapas e orçamento** diminuem um pouco a fonte ou quebram em duas linhas quando
+  precisam.
+- **Limite de leitura:** a fonte nunca fica abaixo de 9,5 pt no texto e 8,5 pt na tabela de etapas.
+- **Continuação:** o que não couber vai para um slide marcado **"CONTINUAÇÃO"**, logo depois do original, com o
+  mesmo visual e as mesmas animações. O resumo também continua em outro slide, em vez de esconder nomes.
 
 ---
 
@@ -108,7 +119,7 @@ e funciona até offline.
 ├── editor/
 │   ├── editor_src.html         ← código-fonte da interface
 │   ├── build_editor.js         ← monta o arquivo único Editor_Divine.html
-│   ├── divine_export.js        ← gera os slides (layout, galeria, orçamento)
+│   ├── divine_export.js        ← gera os slides (layout, ajuste ao texto, continuação, galeria, orçamento)
 │   ├── divine_anim.js          ← transições e animações do PowerPoint
 │   ├── divine-intro.js         ← animação de entrada da página
 │   ├── divine_logo.js / divine_capa.js / divine_intro_assets.js  ← imagens embutidas
