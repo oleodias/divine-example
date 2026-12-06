@@ -863,6 +863,106 @@ FULL:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAA+gAAAHUCAMAAACeWvIpAAADAFBM
     return out;
   }
 
+  /* ---------------- medição de texto ----------------
+     O PowerPoint não diminui o texto sozinho: o que não cabe vaza da caixa. Por isso o gerador mede
+     cada texto antes de montar o slide e escolhe tamanho de card, fonte e quebra.
+     Larguras em milésimos de em (caracteres 32 a 126) da Inter e da DejaVu Serif Bold, medidas no
+     navegador. Comparadas com um slide real do PowerPoint, são de 2% a 13% MAIS largas que a Segoe UI
+     e a Georgia da apresentação: essa diferença é a folga (se cabe na medida, cabe no PowerPoint).
+     São também as fontes que o LibreOffice usa nos testes, então o teste confere a mesma conta. */
+  const LARG = {
+    r: [281,288,466,633,642,982,644,300,365,365,501,662,288,460,288,360,631,407,610,618,646,608,620,566,619,620,288,302,662,662,662,511,966,690,654,730,722,601,590,746,743,269,571,672,565,903,753,765,639,765,644,642,646,744,690,985,682,679,629,365,360,365,471,456,323,562,612,571,612,583,370,613,591,242,242,549,242,876,591,600,612,612,376,528,327,591,562,818,546,562,552,426,333,426,662],
+    b: [237,338,552,649,655,1016,672,339,377,377,559,679,334,468,334,388,674,431,630,646,676,639,649,582,651,649,334,343,679,679,679,560,1016,747,662,740,722,607,587,750,747,281,584,719,565,932,762,771,648,777,657,655,667,732,747,1038,738,731,664,377,388,377,487,476,365,581,630,588,630,596,398,632,623,271,271,580,271,913,623,613,630,630,407,560,366,623,600,850,580,602,573,469,372,469,679],
+    s: [348,439,521,838,696,950,903,306,473,473,523,838,348,415,348,365,696,696,696,696,696,696,696,696,696,696,369,369,838,838,838,586,1000,776,845,796,867,762,710,854,945,468,473,869,703,1107,914,871,752,871,831,722,744,872,776,1123,776,714,730,473,365,473,838,500,500,648,699,609,699,636,430,699,727,380,362,693,380,1058,727,667,699,699,527,563,462,727,581,861,596,581,568,643,364,643,838],
+  };
+  // fora da tabela: [regular, negrito, serifa]
+  const LARG_ESP = {
+    "•": [563, 474, 639], "—": [1000, 1000, 1000], "–": [500, 500, 500], "…": [864, 1002, 1000],
+    "“": [440, 540, 575], "”": [440, 532, 575], "‘": [261, 311, 348], "’": [261, 311, 348],
+    "→": [954, 954, 838], "✓": [884, 882, 884], "×": [662, 679, 838], "‖": [479, 565, 500],
+    "°": [456, 459, 500], "ª": [450, 484, 487], "º": [450, 482, 500], "€": [667, 685, 696],
+    "²": [442, 460, 438], "³": [446, 472, 438], "½": [847, 881, 1043], "·": [288, 334, 348],
+  };
+  const FOLGA = 1.03;
+  function largCh(ch, est) {
+    let c = ch.charCodeAt(0);
+    if (c >= 32 && c <= 126) return LARG[est][c - 32];
+    if (LARG_ESP[ch]) return LARG_ESP[ch][est === "r" ? 0 : est === "b" ? 1 : 2];
+    const base = ch.normalize ? ch.normalize("NFD")[0] : ch;   // á → a, Ç → C
+    c = base.charCodeAt(0);
+    if (base !== ch && c >= 32 && c <= 126) return LARG[est][c - 32];
+    if (ch.codePointAt(0) > 0x2500) return 1150;               // emoji e símbolos
+    return est === "s" ? 760 : 680;                            // desconhecido: largo, por segurança
+  }
+  // largura em polegadas; est: "r" regular (e itálico), "b" negrito, "s" títulos em serifa
+  function largura(t, est, fs) {
+    let m = 0;
+    for (const ch of String(t)) m += largCh(ch, est);
+    return m / 1000 * fs / 72 * FOLGA;
+  }
+  // quebra um parágrafo em linhas como o PowerPoint: por palavra; palavra maior que a linha é partida
+  function quebra(t, w, est, fs) {
+    const palavras = String(t).split(/\s+/).filter(Boolean), linhas = [];
+    let atual = "";
+    for (let p of palavras) {
+      while (largura(p, est, fs) > w && p.length > 1) {      // palavra que não cabe nem sozinha
+        if (atual) { linhas.push(atual); atual = ""; }
+        let k = p.length - 1;
+        while (k > 1 && largura(p.slice(0, k), est, fs) > w) k--;
+        linhas.push(p.slice(0, k)); p = p.slice(k);
+      }
+      const tenta = atual ? atual + " " + p : p;
+      if (atual && largura(tenta, est, fs) > w) { linhas.push(atual); atual = p; }
+      else atual = tenta;
+    }
+    linhas.push(atual);
+    return linhas;
+  }
+  const pt = v => v / 72;   // pontos → polegadas
+
+  /* Parágrafos: [{ t, bullet }]. Itens de lista têm "•  " na frente; a linha quebrada volta à margem,
+     como sempre foi. `cont` = continuação de um item do slide anterior (sem marcador). */
+  const PREFIXO = "•  ";
+  function linhasPar(p, w, est, fs) { return quebra((p.bullet ? PREFIXO : "") + p.t, w, est, fs); }
+  // altura (pol.) de um bloco de parágrafos com entrelinha exata `lsp` e espaço após cada parágrafo `psa`
+  function alturaParas(paras, w, est, fs, lsp, psa) {
+    let h = 0;
+    paras.forEach(p => { h += linhasPar(p, w, est, fs).length * lsp + psa; });
+    return pt(h);
+  }
+  // separa o que cabe em `hMax` (sempre em fim de linha) do que vai para o próximo slide
+  function divide(paras, w, est, fs, lsp, psa, hMax) {
+    const cabe = [], resto = [];
+    let h = 0, i = 0;
+    for (; i < paras.length; i++) {
+      const p = paras[i], ls = linhasPar(p, w, est, fs), hp = ls.length * lsp + psa;
+      if (pt(h + hp) <= hMax) { cabe.push(p); h += hp; continue; }
+      const k = Math.floor((pt(hMax) * 72 - h - psa) / lsp);   // linhas deste parágrafo que ainda cabem
+      if (k >= 1) {
+        const sem = ls.slice();
+        if (p.bullet) sem[0] = sem[0].slice(PREFIXO.length);
+        cabe.push(Object.assign({}, p, { t: sem.slice(0, k).join(" ") }));
+        resto.push({ t: sem.slice(k).join(" "), bullet: false, cont: true });
+      } else resto.push(p);
+      i++;
+      break;
+    }
+    for (; i < paras.length; i++) resto.push(paras[i]);
+    return [cabe, resto];
+  }
+  // parágrafos → trechos do pptxgenjs (marcador dourado em negrito, texto na cor do card)
+  function trechos(paras, cor, italic) {
+    const out = [];
+    paras.forEach(p => {
+      if (p.bullet) out.push({ text: PREFIXO, options: { bold: true, italic: false, color: C.GOLD, breakLine: false } });
+      out.push({ text: p.t, options: { color: cor, italic: !!italic, breakLine: true } });
+    });
+    return out;
+  }
+  // lista (Pendências/Próximas ações/nomes) e texto livre (Observações) no formato de parágrafos
+  const paraLista = itens => (itens || []).map(t => String(t == null ? "" : t).trim()).filter(Boolean).map(t => ({ t, bullet: true }));
+  const paraTexto = txt => String(txt == null ? "" : txt).replace(/\r/g, "").trim() ? String(txt).replace(/\r/g, "").replace(/\s+$/, "").split("\n").map(t => ({ t, bullet: false })) : [];
+
   function pillOpts(x, y, w, h, fill, tc, size, extra) {
     return Object.assign({
       shape: "roundRect", rectRadius: h / 2.6, x, y, w, h,
@@ -905,7 +1005,19 @@ FULL:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAA+gAAAHUCAMAAACeWvIpAAADAFBM
     slide.addShape("rect", { x: 0, y: 0.98, w: 13.333, h: 0.028, fill: { color: C.GOLD }, line: NOLINE });
     const txX = logo(slide);
     slide.addText(eyebrow, { x: txX + 0.02, y: 0.155, w: 8.0, h: 0.25, fontSize: 10, bold: true, color: C.GOLDLT, fontFace: FONT, margin: 0 });
-    slide.addText(title, { x: txX, y: 0.36, w: 8.0, h: 0.58, fontSize: 26, bold: true, color: C.WHITE, fontFace: SERIF, margin: 0 });
+    // nome do projeto: 26 pt; longo → diminui até 20 pt; ainda longo → 2 linhas (18 a 11 pt).
+    // Nunca passa por cima dos selos de prioridade/status.
+    const tw = (prioridade || statusGeral ? 9.2 : 13.0) - txX;
+    let fs = 26;
+    while (fs > 20 && largura(title, "s", fs) > tw) fs--;
+    if (largura(title, "s", fs) <= tw) {
+      slide.addText(title, { x: txX, y: 0.36, w: tw, h: 0.58, fontSize: fs, bold: true, color: C.WHITE, fontFace: SERIF, margin: 0 });
+    } else {
+      fs = 18;
+      while (fs > 11 && quebra(title, tw, "s", fs).length > 2) fs--;
+      slide.addText(title, { x: txX, y: 0.36, w: tw, h: 0.60, fontSize: fs, bold: true, color: C.WHITE, fontFace: SERIF, margin: 0,
+        valign: "middle", lineSpacing: Math.round(fs * 1.12) });
+    }
     if (prioridade) {
       slide.addText("PRIORIDADE", { x: 9.35, y: 0.14, w: 1.55, h: 0.2, fontSize: 8, bold: true, color: C.CREAMTXT, align: "center", fontFace: FONT, margin: 0 });
       slide.addText(prioridade, pillOpts(9.35, 0.40, 1.55, 0.40, C.WHITE, C.CHOC, 11.5));
@@ -920,12 +1032,25 @@ FULL:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAA+gAAAHUCAMAAACeWvIpAAADAFBM
   function subband(slide, resp, abertura, atualizado, link) {
     slide.addShape("rect", { x: 0, y: 1.008, w: 13.333, h: 0.40, fill: { color: C.CREAM2 }, line: NOLINE });
     const temLink = link && String(link).trim();
-    slide.addText([
-      { text: "Responsável: ", options: { bold: true, color: C.CHOC } },
-      { text: (resp || "—") + "      ", options: { color: C.CHOC2 } },
-      { text: "Data de abertura: ", options: { bold: true, color: C.CHOC } },
-      { text: abertura || "—", options: { color: C.CHOC2 } },
-    ], { x: 0.38, y: 1.075, w: temLink ? 5.8 : 8.4, h: 0.28, fontSize: 10, fontFace: FONT, margin: 0 });
+    const lw = temLink ? 5.8 : 8.4, r = resp || "—", ab = abertura || "—";
+    const larg1 = fs => largura("Responsável: ", "b", fs) + largura(r + "      ", "r", fs) + largura("Data de abertura: ", "b", fs) + largura(ab, "r", fs);
+    if (larg1(10) <= lw || larg1(9) <= lw) {   // cabe numa linha (como sempre foi; 9 pt se precisar)
+      slide.addText([
+        { text: "Responsável: ", options: { bold: true, color: C.CHOC } },
+        { text: r + "      ", options: { color: C.CHOC2 } },
+        { text: "Data de abertura: ", options: { bold: true, color: C.CHOC } },
+        { text: ab, options: { color: C.CHOC2 } },
+      ], { x: 0.38, y: 1.075, w: lw, h: 0.28, fontSize: larg1(10) <= lw ? 10 : 9, fontFace: FONT, margin: 0 });
+    } else {                                   // responsável longo: duas linhas, sem invadir o botão da pesquisa
+      let fs = 9;
+      while (fs > 7 && largura("Responsável: ", "b", fs) + largura(r, "r", fs) > lw) fs -= 0.5;
+      slide.addText([
+        { text: "Responsável: ", options: { bold: true, color: C.CHOC } },
+        { text: r, options: { color: C.CHOC2, breakLine: true } },
+        { text: "Data de abertura: ", options: { bold: true, color: C.CHOC } },
+        { text: ab, options: { color: C.CHOC2 } },
+      ], { x: 0.38, y: 1.022, w: lw, h: 0.37, fontSize: fs, fontFace: FONT, margin: 0, valign: "middle", lineSpacing: Math.round(fs * 1.2 * 2) / 2 });
+    }
     if (temLink) {   // chip clicável da pesquisa de mercado
       const url = /^https?:\/\//i.test(link) ? link : "https://" + link;
       slide.addText([{ text: "🔎  Pesquisa de mercado  ↗", options: { hyperlink: { url } } }],
@@ -961,43 +1086,49 @@ FULL:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAA+gAAAHUCAMAAACeWvIpAAADAFBM
       shadow: { type: "outer", color: "3E2419", opacity: 0.10, blur: 8, offset: 2, angle: 90 }, ...(name ? { objectName: name } : {}) });
   }
 
-  function bulletText(items, x, y, w, h, name) {
-    const paras = [];
-    (items && items.length ? items : ["—"]).forEach((t, i) => {
-      paras.push({ text: "•  ", options: { bold: true, color: C.GOLD, breakLine: false, ...(i ? { softBreakBefore: false } : {}) } });
-      paras.push({ text: t, options: { color: C.CHOC2, breakLine: true } });
-    });
-    return [paras, { x, y, w, h, fontSize: 10.5, fontFace: FONT, margin: 0, paraSpaceAfter: 5, valign: "top", ...(name ? { objectName: name } : {}) }];
-  }
-
-  function slideAcompanhamento(pptx, p) {
-    const s = pptx.addSlide();
-    s.background = { color: C.CREAM };
-    header(s, "ACOMPANHAMENTO DO PROJETO", p.nome || "[ Nome do Projeto ]", p.prioridade || "—", p.statusGeral || "PLANEJAMENTO");
-    subband(s, p.resp, p.abertura, p.atualizado, p.linkPesquisa);
-
-    // card esquerdo — status detalhado
-    card(s, 0.35, 1.62, 6.55, 5.42);
-    s.addText("Status detalhado", { x: 0.62, y: 1.82, w: 4, h: 0.26, fontSize: 14, bold: true, color: C.CHOC, fontFace: SERIF, margin: 0 });
-
-    const etapas = p.etapas || [];
-    { const ok = etapas.filter(e => e.st === "g").length, pct = etapas.length ? ok / etapas.length : 0;
-      const bx = 4.30, by = 1.80;
-      s.addShape("roundRect", { rectRadius: 0.15, x: bx, y: by, w: 2.40, h: 0.30, fill: { color: "EDF6EA" }, line: NOLINE });
-      s.addShape("roundRect", { rectRadius: 0.04, x: bx + 0.14, y: by + 0.12, w: 0.80, h: 0.07, fill: { color: "CFE6C9" }, line: NOLINE });
-      if (pct > 0) s.addShape("roundRect", { rectRadius: 0.04, x: bx + 0.14, y: by + 0.12, w: Math.max(0.07, 0.80 * pct), h: 0.07, fill: { color: C.G }, line: NOLINE });
-      s.addText(ok + " de " + etapas.length + " concluídas", { x: bx + 1.02, y: by, w: 1.34, h: 0.30, fontSize: 9.5, bold: true, color: "1F6A25", fontFace: FONT, margin: 0, valign: "middle" });
-    }
-    const tx = 0.62, ty = 2.18, colW = [2.85, 0.72, 1.45, 1.00];
-    const hdrH = 0.32;
-    const rowH = Math.min(0.442, Math.max(0.30, 4.42 / Math.max(etapas.length, 1)));
-    const rows = [];
-    rows.push(["ETAPA", "STATUS", "RESPONSÁVEL", "PREVISTO"].map((t, i) => ({
+  /* ---------------- tabela de etapas ----------------
+     Cada linha tem a altura que o texto pede (nome longo quebra em 2 linhas) e a tabela nunca passa do
+     card: se não couber nem com a fonte mínima, as etapas seguintes vão para o slide de continuação.
+     Devolve o índice da próxima etapa a mostrar (null = mostrou todas). */
+  const COLW = [2.85, 0.72, 1.45, 1.00], HDR_H = 0.32, TAB_MIN = 8.5;
+  function tabelaEtapas(s, etapas, ini, tx, ty, H) {
+    const lista = etapas.slice(ini), n = lista.length, corpo = H - HDR_H;
+    const cab = () => ["ETAPA", "STATUS", "RESPONSÁVEL", "PREVISTO"].map((t, i) => ({
       text: t, options: { fill: { color: C.CREAM2 }, color: C.CHOC3, fontSize: 8, bold: true, align: i === 1 || i === 3 ? "center" : "left", valign: "middle" },
-    })));
-    etapas.forEach((e, i) => {
-      const f = i % 2 ? C.CREAM3 : C.WHITE;
-      const fs = etapas.length > 11 ? 8.5 : 9.5;
+    }));
+    if (!n) {   // projeto sem etapas: só o cabeçalho da tabela, como sempre
+      s.addTable([cab()], { x: tx, y: ty, w: 6.02, colW: COLW, rowH: [HDR_H], border: { type: "none" }, margin: [0.01, 0.03, 0.01, 0.07], fontFace: FONT });
+      return null;
+    }
+    const fsMax = etapas.length > 11 ? 8.5 : 9.5;       // mesma regra de sempre para o tamanho normal
+    // altura mínima de cada linha: maior número de linhas entre etapa, responsável e previsto
+    const precisa = fs => lista.map((e, i) => {
+      const nl = Math.max(quebra((ini + i + 1) + ". " + (e.n || ""), COLW[0] - 0.10, "b", fs).length,
+        quebra(e.resp || "—", COLW[2] - 0.10, "r", fs).length, quebra(e.prev || "—", COLW[3] - 0.10, "r", fs).length);
+      return nl * pt(fs * 1.36) + 0.07;
+    });
+    const soma = (b, nec, k) => nec.slice(0, k).reduce((a, x) => a + Math.max(b, x), 0);
+    let fs = fsMax, nec, b, k = n;
+    const b0 = Math.min(0.442, Math.max(0.30, 4.42 / Math.max(n, 1)));   // altura de sempre de uma linha simples
+    for (;; fs -= 0.5) {
+      nec = precisa(fs);
+      const bMin = Math.max(0.26, pt(fs * 1.36) + 0.07);
+      if (soma(b0, nec, n) <= corpo) { b = b0; break; }
+      if (soma(bMin, nec, n) <= corpo) {                  // aperta as linhas simples até caber
+        let lo = bMin, hi = b0;
+        for (let it = 0; it < 30; it++) { const m = (lo + hi) / 2; if (soma(m, nec, n) <= corpo) lo = m; else hi = m; }
+        b = lo; break;
+      }
+      if (fs - 0.5 < TAB_MIN) {                          // nem na fonte mínima: o resto continua no próximo slide
+        b = bMin; k = 0;
+        while (k < n && soma(b, nec, k + 1) <= corpo) k++;
+        k = Math.max(1, k); break;
+      }
+    }
+    const alt = nec.slice(0, k).map(x => Math.max(b, x));
+    const rows = [cab()];
+    lista.slice(0, k).forEach((e, j) => {
+      const i = ini + j, f = i % 2 ? C.CREAM3 : C.WHITE;
       rows.push([
         { text: (i + 1) + ". " + (e.n || ""), options: { fill: { color: f }, color: C.CHOC, fontSize: fs, bold: true, align: "left", valign: "middle" } },
         { text: "", options: { fill: { color: f } } },
@@ -1006,30 +1137,163 @@ FULL:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAA+gAAAHUCAMAAACeWvIpAAADAFBM
       ]);
     });
     s.addTable(rows, {
-      x: tx, y: ty, w: 6.02, colW, rowH: [hdrH].concat(etapas.map(() => rowH)),
+      x: tx, y: ty, w: 6.02, colW: COLW, rowH: [HDR_H].concat(alt),
       border: { type: "none" }, margin: [0.01, 0.03, 0.01, 0.07], fontFace: FONT,
     });
-    etapas.forEach((e, i) => {
-      dot(s, tx + colW[0] + colW[1] / 2, ty + hdrH + rowH * i + rowH / 2, e.st, Math.min(0.235, rowH * 0.62));
+    let y = ty + HDR_H;
+    const d = Math.min(0.235, b * 0.62);
+    lista.slice(0, k).forEach((e, j) => { dot(s, tx + COLW[0] + COLW[1] / 2, y + alt[j] / 2, e.st, d); y += alt[j]; });
+    return ini + k < etapas.length ? ini + k : null;
+  }
+
+  /* ---------------- cards de texto ----------------
+     Pendências, Próximas ações e Observações dividem a altura da coluna conforme o conteúdo:
+     card vazio fica compacto (só o título e o aviso) e o espaço vai para quem tem texto. A fonte vai de
+     10,5 a 9,5 pt; se ainda não couber, o card mostra o que couber e o resto vai para a continuação. */
+  const SEC = {
+    pend:  { titulo: "Pendências", corT: C.AD, corI: C.A, sym: "!", vazio: "Nenhuma pendência", psa: 5 },
+    acoes: { titulo: "Próximas ações", corT: C.GD, corI: C.G, sym: "→", vazio: "Nenhuma ação definida", psa: 5 },
+    obs:   { titulo: "Observações e comentários", corT: C.CHOC, corI: C.GOLDLT, sym: "✎", vazio: "Sem observações", psa: 0, italic: true },
+    orc:   { titulo: "Observações sobre o orçamento", corT: C.CHOC, corI: C.GOLD, sym: "$", vazio: "", psa: 0 },
+  };
+  const FS_MAX = 10.5, FS_MIN = 9.5, LSP = 1.3, TOPO = 0.62, BASE = 0.12, COMPACTO = 0.56, GAP = 0.14, MIN_CARD = 1.3;
+  const lsp = fs => Math.round(fs * LSP * 2) / 2;   // entrelinha exata (pt): igual no PowerPoint e no teste
+
+  function tituloCard(s, sec, x, y, h, nm, sufixo) {
+    const ty = h ? y + (h - 0.26) / 2 : y + 0.21;     // h = card compacto: título centralizado
+    iconCircle(s, x + 0.26, ty, sec.corI, sec.sym, nm);
+    const t = sec.titulo + (sufixo || "");
+    s.addText(t, { x: x + 0.63, y: ty + 0.015, w: largura(t, "s", 14) + 0.15, h: 0.26, fontSize: 14, bold: true, color: sec.corT, fontFace: SERIF, margin: 0, objectName: nm });
+    return x + 0.63 + largura(t, "s", 14);
+  }
+  // coluna de cards; itens: [{ sec, paras }]. Devolve o que não coube (para a continuação).
+  function colunaTextos(s, itens, x, y, w, H, grupo0, sufixo) {
+    const tw = w - 0.57;
+    const cheios = itens.filter(i => i.paras.length), nVazios = itens.length - cheios.length;
+    const alturaTexto = (i, fs) => alturaParas(i.paras, tw, "r", fs, lsp(fs), i.sec.psa);
+    let fs = FS_MAX, alt;
+    if (!cheios.length) alt = [];
+    else {
+      const A = H - GAP * (itens.length - 1) - COMPACTO * nVazios;
+      const nec = f => cheios.map(i => TOPO + BASE + alturaTexto(i, f));
+      while (fs > FS_MIN && nec(fs).reduce((a, b) => a + b, 0) > A) fs -= 0.5;
+      const ns = nec(fs), total = ns.reduce((a, b) => a + b, 0);
+      if (total <= A) alt = ns.map(v => v + (A - total) / cheios.length);   // sobra dividida igualmente
+      else {   // não cabe: os menores terminam aqui (se os maiores ainda ficarem com MIN_CARD); os demais dividem o resto
+        alt = ns.slice(); let livre = A, j = 0;
+        const ordem = ns.map((_, k) => k).sort((a, b) => ns[a] - ns[b]);
+        for (; j < ordem.length && ns[ordem[j]] + (ordem.length - j - 1) * MIN_CARD <= livre; j++) livre -= ns[ordem[j]];
+        for (let q = j; q < ordem.length; q++) { const k = ordem[q]; alt[k] = Math.min(ns[k], livre / (ordem.length - q)); livre -= alt[k]; }
+      }
+    }
+    const resto = [];
+    let yy = y;
+    itens.forEach((i, k) => {
+      const nm = "av|" + (grupo0 + k);
+      if (!cheios.length) {                            // tudo vazio: cards do mesmo tamanho, com o aviso
+        const h = (H - GAP * (itens.length - 1)) / itens.length;
+        card(s, x, yy, w, h, nm); tituloCard(s, i.sec, x, yy, 0, nm, sufixo);
+        s.addText(i.sec.vazio, { x: x + 0.36, y: yy + TOPO, w: tw, h: 0.3, fontSize: FS_MAX, italic: true, color: C.MUTE, fontFace: FONT, margin: 0, valign: "top", objectName: nm });
+        yy += h + GAP; return;
+      }
+      if (!i.paras.length) {                           // vazio: compacto, só o título e o aviso
+        card(s, x, yy, w, COMPACTO, nm);
+        const fim = tituloCard(s, i.sec, x, yy, COMPACTO, nm, sufixo);
+        s.addText(i.sec.vazio, { x: fim + 0.22, y: yy, w: Math.max(0.5, x + w - 0.2 - fim - 0.22), h: COMPACTO, fontSize: 10, italic: true, color: C.MUTE, fontFace: FONT, margin: 0, valign: "middle", objectName: nm });
+        yy += COMPACTO + GAP; return;
+      }
+      const h = alt[cheios.indexOf(i)];
+      const sobra = cardComTexto(s, i, x, yy, w, h, fs, nm, sufixo);
+      if (sobra.length) resto.push({ sec: i.sec, paras: sobra });
+      yy += h + GAP;
     });
+    return resto;
+  }
+  // card com título e texto; devolve os parágrafos que não couberam
+  function cardComTexto(s, i, x, y, w, h, fs, nm, sufixo) {
+    const tw = w - 0.57;
+    const [cabe, sobra] = divide(i.paras, tw, "r", fs, lsp(fs), i.sec.psa, h - TOPO - BASE + 0.001);
+    card(s, x, y, w, h, nm); tituloCard(s, i.sec, x, y, 0, nm, sufixo);
+    s.addText(trechos(cabe, C.CHOC2, i.sec.italic), { x: x + 0.36, y: y + TOPO, w: tw, h: h - TOPO - BASE, fontSize: fs, fontFace: FONT, margin: 0,
+      lineSpacing: lsp(fs), paraSpaceAfter: i.sec.psa, valign: "top", objectName: nm });
+    return sobra;
+  }
+  /* Continuação: os cards seguem em fluxo, de cima para baixo e da coluna esquerda para a direita, cada
+     um com a altura do seu texto (10,5 pt). Só o card que chega ao fim da coluna continua na próxima. */
+  function fluxoTextos(s, itens, colunas, y, H, sufixo) {
+    const resto = itens.slice();
+    let col = 0, yy = y, g = 1;
+    while (resto.length && col < colunas.length) {
+      const i = resto[0], { x, w } = colunas[col], livre = y + H - yy;
+      const nec = TOPO + BASE + alturaParas(i.paras, w - 0.57, "r", FS_MAX, lsp(FS_MAX), i.sec.psa);
+      if (nec <= livre) { cardComTexto(s, i, x, yy, w, nec, FS_MAX, "av|" + g++, sufixo); resto.shift(); yy += nec + GAP; continue; }
+      if (livre >= TOPO + BASE + pt(lsp(FS_MAX)) * 3) {     // cabem ao menos 3 linhas: começa aqui
+        const sobra = cardComTexto(s, i, x, yy, w, livre, FS_MAX, "av|" + g++, sufixo);
+        resto[0] = { sec: i.sec, paras: sobra };
+      }
+      col++; yy = y;
+    }
+    return resto;
+  }
+
+  // cabeçalho "Status detalhado" + selo "X de Y concluídas" do card de etapas
+  function cardEtapas(s, etapas, y, h, continua) {
+    card(s, 0.35, y, 6.55, h);
+    s.addText("Status detalhado" + (continua ? " (continuação)" : ""), { x: 0.62, y: y + 0.20, w: 4, h: 0.26, fontSize: 14, bold: true, color: C.CHOC, fontFace: SERIF, margin: 0 });
+    if (continua) return;
+    const ok = etapas.filter(e => e.st === "g").length, pct = etapas.length ? ok / etapas.length : 0;
+    const bx = 4.30, by = y + 0.18;
+    s.addShape("roundRect", { rectRadius: 0.15, x: bx, y: by, w: 2.40, h: 0.30, fill: { color: "EDF6EA" }, line: NOLINE });
+    s.addShape("roundRect", { rectRadius: 0.04, x: bx + 0.14, y: by + 0.12, w: 0.80, h: 0.07, fill: { color: "CFE6C9" }, line: NOLINE });
+    if (pct > 0) s.addShape("roundRect", { rectRadius: 0.04, x: bx + 0.14, y: by + 0.12, w: Math.max(0.07, 0.80 * pct), h: 0.07, fill: { color: C.G }, line: NOLINE });
+    s.addText(ok + " de " + etapas.length + " concluídas", { x: bx + 1.02, y: by, w: 1.34, h: 0.30, fontSize: 9.5, bold: true, color: "1F6A25", fontFace: FONT, margin: 0, valign: "middle" });
+  }
+
+  // devolve o que ficou para a continuação: { etapasIni, resto }
+  function slideAcompanhamento(pptx, p) {
+    const s = pptx.addSlide();
+    s.background = { color: C.CREAM };
+    header(s, "ACOMPANHAMENTO DO PROJETO", p.nome || "[ Nome do Projeto ]", p.prioridade || "—", p.statusGeral || "PLANEJAMENTO");
+    subband(s, p.resp, p.abertura, p.atualizado, p.linkPesquisa);
+
+    // card esquerdo — status detalhado
+    const etapas = p.etapas || [];
+    cardEtapas(s, etapas, 1.62, 5.42, false);
+    const etapasIni = tabelaEtapas(s, etapas, 0, 0.62, 2.18, 4.74);
 
     // coluna direita — entram em cascata (grupos 1, 2, 3)
-    card(s, 7.10, 1.62, 5.85, 1.66, "av|1");
-    iconCircle(s, 7.36, 1.83, C.A, "!", "av|1");
-    s.addText("Pendências", { x: 7.73, y: 1.845, w: 4.5, h: 0.26, fontSize: 14, bold: true, color: C.AD, fontFace: SERIF, margin: 0, objectName: "av|1" });
-    let [tp, op] = bulletText(p.pend, 7.46, 2.24, 5.28, 0.95, "av|1"); s.addText(tp, op);
-
-    card(s, 7.10, 3.42, 5.85, 1.66, "av|2");
-    iconCircle(s, 7.36, 3.63, C.G, "→", "av|2");
-    s.addText("Próximas ações", { x: 7.73, y: 3.645, w: 4.5, h: 0.26, fontSize: 14, bold: true, color: C.GD, fontFace: SERIF, margin: 0, objectName: "av|2" });
-    [tp, op] = bulletText(p.acoes, 7.46, 4.04, 5.28, 0.95, "av|2"); s.addText(tp, op);
-
-    card(s, 7.10, 5.22, 5.85, 1.82, "av|3");
-    iconCircle(s, 7.36, 5.43, C.GOLDLT, "✎", "av|3");
-    s.addText("Observações e comentários", { x: 7.73, y: 5.445, w: 4.7, h: 0.26, fontSize: 14, bold: true, color: C.CHOC, fontFace: SERIF, margin: 0, objectName: "av|3" });
-    s.addText(p.obs || "—", { x: 7.46, y: 5.85, w: 5.28, h: 1.05, fontSize: 10.5, italic: true, color: C.CHOC2, fontFace: FONT, margin: 0, valign: "top", objectName: "av|3" });
+    const resto = colunaTextos(s, [
+      { sec: SEC.pend, paras: paraLista(p.pend) },
+      { sec: SEC.acoes, paras: paraLista(p.acoes) },
+      { sec: SEC.obs, paras: paraTexto(p.obs) },
+    ], 7.10, 1.62, 5.85, 5.42, 1);
 
     footer(s, true);
+    return { etapasIni, resto };
+  }
+
+  /* Slide de continuação: o que não coube (etapas e/ou textos) segue aqui, com o mesmo visual.
+     Se ainda não couber, o build cria outro. Nada é cortado. */
+  function slideContinuacao(pptx, o) {
+    const s = pptx.addSlide();
+    s.background = { color: C.CREAM };
+    header(s, o.eyebrow + "  ·  CONTINUAÇÃO", o.titulo, o.prioridade, o.statusGeral);
+    const y = 1.30, H = 7.04 - y;
+    let etapasIni = null, resto = [];
+    if (o.etapasIni != null) {
+      cardEtapas(s, o.etapas, y, H, true);
+      etapasIni = tabelaEtapas(s, o.etapas, o.etapasIni, 0.62, y + 0.56, H - 0.68);
+      if (o.resto.length) resto = fluxoTextos(s, o.resto, [{ x: 7.10, w: 5.85 }], y, H, " (continuação)");
+    } else {
+      // pouco texto: um card na largura toda; muito texto: duas colunas, com linhas do mesmo
+      // comprimento do slide principal (mais fáceis de ler na reunião)
+      const meia = (12.63 - 0.2) / 2;
+      const curto = i => alturaParas(i.paras, 12.06, "r", FS_MAX, lsp(FS_MAX), i.sec.psa) < 1.2;
+      resto = fluxoTextos(s, o.resto, o.resto.every(curto) ? [{ x: 0.35, w: 12.63 }]
+        : [{ x: 0.35, w: meia }, { x: 0.35 + meia + 0.2, w: meia }], y, H, " (continuação)");
+    }
+    footer(s, o.etapasIni != null);
+    return { etapasIni, resto };
   }
 
   // galeria "justificada": respeita a proporção real de cada imagem (ar = larg/alt),
@@ -1115,22 +1379,44 @@ FULL:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAA+gAAAHUCAMAAACeWvIpAAADAFBM
       const kx = fx + i * (kw + 0.18);
       s.addShape("roundRect", { rectRadius: 0.07, x: kx, y: 1.96, w: kw, h: 0.92, fill: { color: bg }, line: { color: ln, width: 0.75 }, objectName: "av|2" });
       s.addText(lab, { x: kx + 0.13, y: 2.08, w: kw - 0.2, h: 0.18, fontSize: 7.5, bold: true, color: C.MUTE, fontFace: FONT, margin: 0, charSpacing: 1, objectName: "av|2" });
-      s.addText(val, { x: kx + 0.13, y: 2.30, w: kw - 0.2, h: 0.42, fontSize: val.length > 14 ? 13 : 16, bold: true, color: vc, fontFace: FONT, margin: 0, valign: "middle", objectName: "av|2" });
+      // valor: 16 pt (13 se longo, como sempre); se ainda não couber, diminui e quebra em até 2 linhas
+      const vw = kw - 0.2;
+      let vf = val.length > 14 ? 13 : 16;
+      while (vf > 11 && largura(val, "b", vf) > vw) vf--;
+      if (largura(val, "b", vf) <= vw) {
+        s.addText(val, { x: kx + 0.13, y: 2.30, w: vw, h: 0.42, fontSize: vf, bold: true, color: vc, fontFace: FONT, margin: 0, valign: "middle", objectName: "av|2" });
+      } else {
+        vf = 11;
+        while (vf > 8 && quebra(val, vw, "b", vf).length > 2) vf -= 0.5;
+        s.addText(val, { x: kx + 0.13, y: 2.27, w: vw, h: 0.55, fontSize: vf, bold: true, color: vc, fontFace: FONT, margin: 0, valign: "middle", lineSpacing: lsp(vf) - 1, objectName: "av|2" });
+      }
     });
-    // campos
+    // campos: a caixa cresce com o texto (fonte 10,5 → 9,5 pt), em vez de vazar
     let fy = 3.08;
     for (const [lab, val] of [["FORNECEDOR(ES)", o.fornecedor || "—"], ["APROVAÇÃO", o.aprovacao || "—"]]) {
+      const cw = fw - pt(6);    // margens internas (pptxgenjs: [esq, dir, base, topo]) = 2, 4, 2, 10 pt
+      let cf = 10.5;
+      while (cf > FS_MIN && quebra(val, cw, "b", cf).length > 1) cf -= 0.5;
+      const nl = quebra(val, cw, "b", cf).length, ch = nl > 1 ? nl * pt(lsp(cf)) + pt(12) + 0.04 : 0.36;
       s.addText(lab, { x: fx, y: fy, w: fw, h: 0.18, fontSize: 8, bold: true, color: C.MUTE, fontFace: FONT, margin: 0, charSpacing: 1, objectName: "av|2" });
-      s.addText(val, { shape: "roundRect", rectRadius: 0.055, x: fx, y: fy + 0.21, w: fw, h: 0.36, fill: { color: "FDFBF5" }, line: { color: C.LINE, width: 0.75 }, fontSize: 10.5, bold: true, color: C.CHOC2, align: "left", valign: "middle", margin: [2, 4, 2, 10], fontFace: FONT, objectName: "av|2" });
-      fy += 0.74;
+      s.addText(val, { shape: "roundRect", rectRadius: 0.055, x: fx, y: fy + 0.21, w: fw, h: ch, fill: { color: "FDFBF5" }, line: { color: C.LINE, width: 0.75 }, fontSize: cf, bold: true, color: C.CHOC2, align: "left", valign: "middle", margin: [2, 4, 2, 10], fontFace: FONT, objectName: "av|2",
+        ...(nl > 1 ? { lineSpacing: lsp(cf) } : {}) });
+      fy += 0.38 + ch;
     }
-    // observações
+    // observações: usam o espaço restante; o que não couber vai para o slide de continuação
     s.addText("OBSERVAÇÕES SOBRE O ORÇAMENTO", { x: fx, y: fy + 0.02, w: fw, h: 0.18, fontSize: 8, bold: true, color: C.MUTE, fontFace: FONT, margin: 0, charSpacing: 1, objectName: "av|2" });
     const oh = 6.72 - (fy + 0.25);
-    s.addText(o.obs || "—", { shape: "roundRect", rectRadius: 0.07, x: fx, y: fy + 0.25, w: fw, h: oh, fill: { color: C.OBS_BG }, line: { color: C.OBS_LN, width: 0.75 }, fontSize: 10, color: C.CHOC2, align: "left", valign: "top", margin: [6, 6, 6, 13], fontFace: FONT, objectName: "av|2" });
+    const ow = fw - pt(12), ohT = oh - pt(19);   // margens internas [esq, dir, base, topo] = 6, 6, 6, 13 pt
+    const paras = paraTexto(o.obs);
+    let of = 10;
+    while (of > FS_MIN && alturaParas(paras, ow, "r", of, lsp(of), 0) > ohT) of -= 0.5;
+    const [cabe, resto] = divide(paras, ow, "r", of, lsp(of), 0, ohT + 0.001);
+    s.addText(cabe.length ? trechos(cabe, C.CHOC2) : "—", { shape: "roundRect", rectRadius: 0.07, x: fx, y: fy + 0.25, w: fw, h: oh, fill: { color: C.OBS_BG }, line: { color: C.OBS_LN, width: 0.75 }, fontSize: of, color: C.CHOC2, align: "left", valign: "top", margin: [6, 6, 6, 13], fontFace: FONT, objectName: "av|2",
+      ...(cabe.length ? { lineSpacing: lsp(of) } : {}) });
     s.addShape("rect", { x: fx, y: fy + 0.25, w: 0.055, h: oh, fill: { color: C.GOLDLT }, line: NOLINE, objectName: "av|2" });
 
     footer(s, false);
+    return { resto: resto.length ? [{ sec: SEC.orc, paras: resto }] : [] };
   }
 
   function slideCapa(pptx, ciclo) {
@@ -1176,38 +1462,43 @@ FULL:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAA+gAAAHUCAMAAACeWvIpAAADAFBM
   }
 
   // resumo dos projetos fora da pauta: pausados, finalizados e cancelados (só os nomes)
-  function slideDemais(pptx, g) {
+  // `nomes` = { pausados: [nomes], ... } que faltam mostrar; devolve o que não coube (continuação)
+  function slideDemais(pptx, nomes, totais, continua) {
     const s = pptx.addSlide();
     s.background = { color: C.CREAM };
-    header(s, "VISÃO GERAL DO PORTFÓLIO", "Pausados, finalizados e cancelados");
+    header(s, "VISÃO GERAL DO PORTFÓLIO" + (continua ? "  ·  CONTINUAÇÃO" : ""), "Pausados, finalizados e cancelados");
     const cols = [
-      ["PAUSADOS",    g.pausados,    C.N, C.ND, "‖"],
-      ["FINALIZADOS", g.finalizados, C.G, C.GD, "✓"],
-      ["CANCELADOS",  g.cancelados,  C.R, C.R,  "×"],
+      ["pausados",    "Pausados",    C.N, C.ND, "‖"],
+      ["finalizados", "Finalizados", C.G, C.GD, "✓"],
+      ["cancelados",  "Cancelados",  C.R, C.R,  "×"],
     ];
     const gap = 0.2, x0 = 0.35, w = (12.63 - 2 * gap) / 3, y = 1.30, h = 5.60;
-    const MAX = 26;
-    cols.forEach(([titulo, itens, cor, tc, sym], k) => {
-      const nm = "av|" + (k + 1), x = x0 + k * (w + gap);
+    const resto = {};
+    cols.forEach(([id, titulo, cor, tc, sym], k) => {
+      const nm = "av|" + (k + 1), x = x0 + k * (w + gap), itens = nomes[id] || [];
+      resto[id] = [];
+      if (continua && !itens.length) return;          // na continuação só aparecem as colunas que seguem
       card(s, x, y, w, h, nm);
       iconCircle(s, x + 0.26, y + 0.22, cor, sym, nm);
-      s.addText(titulo.charAt(0) + titulo.slice(1).toLowerCase() + "  (" + itens.length + ")", { x: x + 0.63, y: y + 0.215, w: w - 0.8, h: 0.3, fontSize: 14, bold: true, color: tc, fontFace: SERIF, margin: 0, objectName: nm });
+      s.addText(titulo + "  (" + totais[id] + ")" + (continua ? " · cont." : ""), { x: x + 0.63, y: y + 0.215, w: w - 0.8, h: 0.3, fontSize: 14, bold: true, color: tc, fontFace: SERIF, margin: 0, objectName: nm });
       const lx = x + 0.30, ly = y + 0.70, lw = w - 0.55, lh = h - 0.95;
       if (!itens.length) {
         s.addText("Nenhum projeto", { x: lx, y: ly, w: lw, h: 0.3, fontSize: 10.5, italic: true, color: C.MUTE, fontFace: FONT, margin: 0, objectName: nm });
         return;
       }
-      const nomes = itens.slice(0, MAX).map(({ p }) => p.nome || "(sem nome)");
-      if (itens.length > MAX) nomes.push("+ " + (itens.length - MAX) + " outros");
-      const fs = nomes.length > 18 ? 8.5 : nomes.length > 12 ? 9.5 : 10.5;
-      const paras = [];
-      nomes.forEach(t => {
-        paras.push({ text: "•  ", options: { bold: true, color: C.GOLD, breakLine: false } });
-        paras.push({ text: t, options: { color: C.CHOC2, breakLine: true } });
-      });
-      s.addText(paras, { x: lx, y: ly, w: lw, h: lh, fontSize: fs, fontFace: FONT, margin: 0, paraSpaceAfter: 3, valign: "top", objectName: nm });
+      // fonte pela altura real dos nomes (com as quebras), de 10,5 a 9,5 pt; o que não couber continua
+      const paras = itens.map(t => ({ t, bullet: true })), l = f => Math.round(f * 1.25 * 2) / 2;
+      let fs = FS_MAX;
+      while (fs > FS_MIN && alturaParas(paras, lw, "r", fs, l(fs), 3) > lh) fs -= 0.5;
+      const [cabe, sobra] = divide(paras, lw, "r", fs, l(fs), 3, lh + 0.001);
+      // um nome nunca fica partido entre dois slides: se não coube inteiro, vai todo para o próximo
+      let n = cabe.length;
+      if (sobra.length && sobra[0].cont) n--;
+      s.addText(trechos(paras.slice(0, n), C.CHOC2), { x: lx, y: ly, w: lw, h: lh, fontSize: fs, fontFace: FONT, margin: 0, lineSpacing: l(fs), paraSpaceAfter: 3, valign: "top", objectName: nm });
+      resto[id] = itens.slice(n);
     });
     footer(s, false);
+    return resto;
   }
 
   function build(PptxGenJS, state, arMap) {
@@ -1218,12 +1509,26 @@ FULL:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAA+gAAAHUCAMAAACeWvIpAAADAFBM
     pptx.title = "Acompanhamento de Projetos";
     slideCapa(pptx, state.ciclo);
     const g = agrupa(state.projects);
-    // projetos em andamento: slides completos, na ordem de prioridade
+    // projetos em andamento: slides completos, na ordem de prioridade.
+    // O que não couber num slide segue logo depois, em slides de continuação (limite de segurança: 20).
+    const nome = p => p.nome || "[ Nome do Projeto ]";
     for (const { p } of g.ativos) {
-      slideAcompanhamento(pptx, p);
-      slideOrcamento(pptx, p, arMap);
+      let r = slideAcompanhamento(pptx, p);
+      for (let k = 0; k < 20 && (r.etapasIni != null || r.resto.length); k++) {
+        r = slideContinuacao(pptx, { eyebrow: "ACOMPANHAMENTO DO PROJETO", titulo: nome(p), prioridade: p.prioridade || "—",
+          statusGeral: p.statusGeral || "PLANEJAMENTO", etapas: p.etapas || [], etapasIni: r.etapasIni, resto: r.resto });
+      }
+      let o = slideOrcamento(pptx, p, arMap);
+      for (let k = 0; k < 20 && o.resto.length; k++) {
+        o = slideContinuacao(pptx, { eyebrow: "IMAGENS DO PRODUTO & ORÇAMENTO", titulo: nome(p), etapasIni: null, resto: o.resto });
+      }
     }
-    if (g.pausados.length || g.finalizados.length || g.cancelados.length) slideDemais(pptx, g);
+    if (g.pausados.length || g.finalizados.length || g.cancelados.length) {
+      const nomes = {}, totais = {};
+      ["pausados", "finalizados", "cancelados"].forEach(id => { nomes[id] = g[id].map(({ p }) => p.nome || "(sem nome)"); totais[id] = g[id].length; });
+      let resto = slideDemais(pptx, nomes, totais, false);
+      for (let k = 0; k < 20 && Object.values(resto).some(v => v.length); k++) resto = slideDemais(pptx, resto, totais, true);
+    }
     slideObrigada(pptx);
     return pptx;
   }
