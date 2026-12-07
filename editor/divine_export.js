@@ -131,10 +131,12 @@
     for (; i < paras.length; i++) {
       const p = paras[i], ls = linhasPar(p, w, est, fs), hp = ls.length * lsp + psa;
       if (pt(h + hp) <= hMax) { cabe.push(p); h += hp; continue; }
-      const k = Math.floor((pt(hMax) * 72 - h - psa) / lsp);   // linhas deste parágrafo que ainda cabem
-      if (k >= 1) {
+      const k = Math.floor((hMax * 72 - h - psa) / lsp + 1e-6);   // linhas deste parágrafo que ainda cabem
+      // texto corrido parte em qualquer fim de linha; um tópico só parte se for longo (2+ linhas de cada lado)
+      const parte = p.bullet ? (k >= 2 && ls.length - k >= 2) : k >= 1;
+      if (parte) {
         const sem = ls.slice();
-        if (p.bullet) sem[0] = sem[0].slice(PREFIXO.length);
+        if (p.bullet) sem[0] = sem[0].replace(/^•\s*/, "");
         cabe.push(Object.assign({}, p, { t: sem.slice(0, k).join(" ") }));
         resto.push({ t: sem.slice(k).join(" "), bullet: false, cont: true });
       } else resto.push(p);
