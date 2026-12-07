@@ -4,6 +4,9 @@
 - **Não quebrar nada que funciona.** Altere só o necessário para o pedido. Na dúvida, pergunte antes.
 - **Fluxo obrigatório:** branch nova → commit → Pull Request → merge **só com aprovação do Leonardo**.
   Nunca faça push direto na `main`.
+- **Merge:** antes de cada merge, peça a aprovação do Leonardo. Aprovado, faça o merge na hora, em qualquer
+  horário (não há mais janela de horário). PRs que mexem nos mesmos trechos entram uma de cada vez: atualize a
+  seguinte com a `main`, refaça o build e os testes antes do merge.
 - Converse com o usuário **em português**.
 
 ## Boas práticas de Git
@@ -55,6 +58,8 @@ Formato: `<tipo>(<escopo opcional>): <descrição>`
 - Dados no `localStorage` + exportar/importar JSON. `migrate()` precisa continuar idempotente.
 
 ## Ponto de retorno (combinado com o Leonardo)
+- A tag **`v2.3-estavel`** é a versão estável mais recente (mês da reunião no "Gerar PowerPoint" e slides que se
+  ajustam ao texto). A **`v2.2-estavel`** é a anterior (nuvem em São Paulo e primeiro acesso). Nunca apague.
 - A tag **`v2.1-estavel`** é a última versão com nuvem **funcionando** (antes da migração para São Paulo).
   Se algo der errado numa mudança da nuvem, é para ela que se volta. Nunca apague.
 - A tag **`v1.2-estavel`** é a última versão SEM nuvem (GitHub Pages + localStorage + JSON). Nunca apague.
