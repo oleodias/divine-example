@@ -42,7 +42,7 @@ e funciona até offline.
 
 | | Recurso | Detalhes |
 |---|---|---|
-| 📋 | **Portfólio de projetos** | Crie, duplique, exclua e **reordene arrastando**. A numeração é automática. A lista tem **rolagem própria**: desce sem mover o projeto aberto, com os botões e o ciclo sempre à vista. |
+| 📋 | **Portfólio de projetos** | Crie, duplique, exclua e **reordene arrastando**. A numeração é automática. A lista ocupa **toda a altura da lateral** e tem **rolagem própria**: desce sem mover o projeto aberto, com os botões sempre à vista. |
 | 🗂️ | **Portfólio por status** | Projetos separados em **Em andamento** (ordenados por prioridade), **Pausados**, **Finalizados** e **Cancelados**, em grupos recolhíveis. Nada é apagado: basta mudar o *Status geral*. |
 | 🗓️ | **Cronograma de etapas** | Etapas com responsável e prazo. Clique na bolinha para alternar o status. |
 | 🚦 | **Status visual** | ✓ Concluído · ◐ Em andamento · ! Bloqueado · ○ Não iniciado |
@@ -53,6 +53,7 @@ e funciona até offline.
 | 🖼️ | **Galeria de fotos** | Layout justificado que **respeita a proporção** de cada imagem, sem distorcer. |
 | 🔎 | **Pesquisa de mercado** | Link clicável direto no slide do projeto. |
 | ⬇️ | **Gerar PowerPoint** | `.pptx` nativo, editável, com transições *fade* e entradas em cascata. Slides completos só dos projetos em andamento, mais um **resumo** dos pausados, finalizados e cancelados. |
+| 📆 | **Mês da reunião** | Ao gerar, um pop-up pede o **mês e o ano da capa**, já com o mês atual marcado: é só clicar (setas para o ano, grade com os meses), sem digitar. A escolha vira o ciclo da equipe. |
 | 📐 | **Slides que se ajustam ao texto** | Cada texto é medido antes de montar o slide. Caixa vazia fica compacta e cede o espaço; o que não couber segue num slide de **continuação**, sem cortar nada e sem fonte ilegível. |
 | ☁️ | **Nuvem da equipe** | Login com e-mail e senha; o portfólio é compartilhado e salvo automaticamente no Supabase, com aviso de edição simultânea e lixeira. |
 | 🙋 | **Primeiro acesso** | Na primeira entrada, a pessoa informa **nome**, **setor** e **função** e pode trocar a senha provisória por uma só dela. Tudo editável depois em *Minha conta*. |
@@ -99,13 +100,15 @@ e funciona até offline.
    e, se quiser, crie a sua própria senha.
 2. Escolha um projeto no **Portfólio** (ou clique em **+ Novo projeto**).
 3. Preencha identificação, etapas, pendências, fotos e orçamento.
-4. Informe o **Ciclo da reunião** (ex.: *Julho / 2026*), que vai para a capa.
-5. Clique em **⬇ Gerar PowerPoint** e pronto!
+4. Clique em **⬇ Gerar PowerPoint**, confira o **mês da reunião** (já vem o mês atual; clique em outro se
+   precisar) e confirme. Pronto!
 
-<div align="center">
-<img src="docs/img/primeiro-acesso.jpg" alt="Tela de primeiro acesso" width="320">
-<br><sub><i>Primeiro acesso: nome, setor, função e senha própria</i></sub>
-</div>
+<table>
+<tr>
+<td width="50%" align="center"><img src="docs/img/primeiro-acesso.jpg" alt="Tela de primeiro acesso" width="320"><br><sub><i>Primeiro acesso: nome, setor, função e senha própria</i></sub></td>
+<td width="50%" align="center"><img src="docs/img/gerar-powerpoint.jpg" alt="Escolha do mês ao gerar o PowerPoint" width="340"><br><sub><i>Gerar PowerPoint: mês e ano da capa por clique</i></sub></td>
+</tr>
+</table>
 
 > 💡 **Dica:** tudo é salvo sozinho na nuvem — o topo mostra **"Salvo na nuvem"**. Sem internet, o editor
 > continua funcionando e envia as alterações quando a conexão voltar. **Exportar dados** segue disponível como backup.

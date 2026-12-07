@@ -49,10 +49,11 @@ body{background:var(--bg);color:var(--ink);min-height:100vh;font-size:14px}
 .side{position:sticky;top:88px;display:flex;flex-direction:column;gap:16px}
 /* a barra lateral cabe na tela (abaixo do topo) e SÓ a lista de projetos rola, dentro do quadro:
    antes, com a lista maior que a tela, a rolagem movia primeiro o projeto aberto e só depois a lista.
-   --topo = altura real do topo (muda quando o topo quebra em 2 linhas), medida no script. */
-.side{top:calc(var(--topo,68px) + 20px);max-height:calc(100vh - var(--topo,68px) - 40px)}
+   --topo = altura real do topo (muda quando o topo quebra em 2 linhas), medida no script.
+   O portfólio ocupa a lateral inteira (o ciclo da capa é escolhido ao clicar em "Gerar PowerPoint"). */
+.side{top:calc(var(--topo,68px) + 20px);height:calc(100vh - var(--topo,68px) - 40px)}
 .side>.panel{flex:none}
-.side>.ppanel{flex:0 1 auto;min-height:0;display:flex;flex-direction:column}
+.side>.ppanel{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
 .ppanel>.pbody{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
 .ppanel .plist{flex:1 1 auto;min-height:120px;overflow-y:auto;overscroll-behavior:contain;
   scrollbar-width:thin;scrollbar-color:var(--line) transparent}
@@ -191,7 +192,7 @@ table.et{width:100%;border-collapse:collapse}
   .pitem.entra{animation:none}
   .toast,.toast.show{transform:translateX(-50%)}
 }
-@media(max-width:1020px){.wrap{grid-template-columns:1fr}.side{position:static;max-height:none}
+@media(max-width:1020px){.wrap{grid-template-columns:1fr}.side{position:static;max-height:none;height:auto}
   .ppanel .plist{overflow:visible;min-height:0}
   .c6,.c4,.c3{grid-column:span 12}.thumbs{grid-template-columns:repeat(2,1fr)}}
 
@@ -415,6 +416,28 @@ input.erro{border-color:#D9483B!important;box-shadow:0 0 0 3px rgba(217,72,59,.1
 .nh-txt s{color:var(--mute)}
 .nmodal textarea{width:100%;min-height:90px}
 
+/* ============ GERAR POWERPOINT: mês da reunião (capa) ============ */
+.pc-ano{display:flex;align-items:center;justify-content:space-between;margin:16px 0 10px;
+  background:var(--cream);border:1px solid var(--line2);border-radius:10px;padding:4px}
+.pc-ano b{font-family:var(--serif);font-size:20px;font-weight:600;color:var(--choc);font-variant-numeric:tabular-nums}
+.pc-seta{width:38px;height:34px;border:0;border-radius:8px;background:transparent;color:var(--choc2);
+  font-size:20px;line-height:1;cursor:pointer;transition:background 150ms ease}
+.pc-seta:hover{background:var(--cream2)}
+.pc-meses{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.pc-mes{position:relative;height:42px;border:1px solid var(--line);border-radius:9px;background:#fff;
+  font:inherit;font-size:13.5px;font-weight:600;color:var(--choc2);cursor:pointer;
+  transition:background 150ms ease,border-color 150ms ease,color 150ms ease}
+@media (hover:hover) and (pointer:fine){.pc-mes:hover{background:var(--cream);border-color:var(--goldlt)}}
+.pc-mes.hoje::after{content:"";position:absolute;left:50%;bottom:5px;width:4px;height:4px;margin-left:-2px;
+  border-radius:50%;background:var(--gold)}
+.pc-mes.sel{background:var(--goldlt);border-color:var(--goldlt);color:#2A1704;font-weight:800}
+.pc-mes.sel.hoje::after{background:#2A1704}
+.pc-mes:active{transform:scale(.97)}
+.pc-prev{margin-top:16px;padding:10px 12px;border-radius:9px;background:var(--choc);color:#F4E6CC;
+  text-align:center;font-size:13px;font-weight:700;letter-spacing:.2px}
+.pc-prev span{color:var(--goldlt);font-weight:600;margin-right:6px}
+@media (prefers-reduced-motion:reduce){.pc-mes:active{transform:none}}
+
 /* foco visível só para teclado */
 .btn:focus-visible,.pitem:focus-visible,.pgrp:focus-visible,.stbtn:focus-visible,.rowdel:focus-visible,
 .addtile:focus-visible,.thumb .x:focus-visible,.toast .undo:focus-visible{outline:0;box-shadow:var(--ring)}
@@ -452,15 +475,6 @@ input.erro{border-color:#D9483B!important;box-shadow:0 0 0 3px rgba(217,72,59,.1
           <button class="btn soft sm" style="flex:1" onclick="dupProject()">Duplicar</button>
           <button class="btn link sm" onclick="delProject()">Excluir</button>
         </div>
-      </div>
-    </div>
-    <div class="panel">
-      <div class="phead"><b>Apresentação</b></div>
-      <div class="pbody" style="padding:16px">
-        <label class="fl">Ciclo da reunião (capa)</label>
-        <input type="text" id="ciclo" oninput="state.ciclo=this.value;save()">
-        <div class="imghint" style="margin-top:12px">Os dados ficam salvos automaticamente neste navegador.
-          Use <b>Exportar dados</b> para backup ou para enviar a um colega.</div>
       </div>
     </div>
   </div>
@@ -2709,7 +2723,6 @@ function paintSG() {
 }
 function renderForm() {
   const p = P();
-  document.getElementById("ciclo").value = state.ciclo || "";
   document.getElementById("f_nome").value = p.nome || "";
   document.getElementById("f_pri").value = p.prioridade || "—";
   document.getElementById("f_sg").value = p.statusGeral || "PLANEJAMENTO";
@@ -2878,7 +2891,74 @@ function registraPPTX() {
   const ativos = DivineExport.agrupa(state.projects).ativos.map(x => x.p.nome || "(sem nome)");
   Nuvem.registrar("pptx", null, `Ciclo “${state.ciclo || "—"}” · ${ativos.length} projeto(s) em andamento: ${ativos.join(", ")}`);
 }
+// "Gerar PowerPoint": primeiro pergunta o mês da reunião (vai na capa), depois gera.
+// O mês escolhido vira o ciclo da equipe, como o antigo campo "Ciclo da reunião (capa)".
+const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+  "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 function baixarPPTX() {
+  escolherCiclo().then(ciclo => {
+    if (!ciclo) return;   // cancelou: não altera nada
+    if (ciclo !== (state.ciclo || "")) { state.ciclo = ciclo; save(); }
+    gerarPPTX();
+  });
+}
+// pop-up com o mês e o ano atuais já marcados; resolve "Dezembro / 2026" ou null (cancelou)
+function escolherCiclo() {
+  if (document.getElementById("pptmodal")) return Promise.resolve(null);   // já está aberto
+  const agora = new Date(), mesHoje = agora.getMonth(), anoHoje = agora.getFullYear();
+  let mes = mesHoje, ano = anoHoje;
+  const ov = document.createElement("div");
+  ov.className = "nmodal-ov"; ov.id = "pptmodal";
+  ov.innerHTML = `<div class="nmodal" role="dialog" aria-modal="true" aria-labelledby="pc_tit">
+    <h3 id="pc_tit">Gerar PowerPoint</h3>
+    <p class="nsub">Escolha o mês da reunião. Ele aparece na capa da apresentação.</p>
+    <div class="pc-ano">
+      <button type="button" class="pc-seta" id="pc_menos" aria-label="Ano anterior">‹</button>
+      <b id="pc_ano" aria-live="polite"></b>
+      <button type="button" class="pc-seta" id="pc_mais" aria-label="Próximo ano">›</button>
+    </div>
+    <div class="pc-meses" role="radiogroup" aria-label="Mês da reunião">
+      ${MESES.map((m, i) => `<button type="button" class="pc-mes" role="radio" data-m="${i}" aria-label="${m}">${m.slice(0, 3)}</button>`).join("")}
+    </div>
+    <div class="pc-prev"><span>Capa:</span><b id="pc_prev"></b></div>
+    <div class="nbotoes"><button type="button" class="btn soft" id="pc_nao">Cancelar</button>
+      <button type="button" class="btn primary" id="pc_ok">Gerar PowerPoint</button></div>
+  </div>`;
+  const botoes = [...ov.querySelectorAll(".pc-mes")];
+  const texto = () => `${MESES[mes]} / ${ano}`;
+  const pinta = () => {
+    ov.querySelector("#pc_ano").textContent = ano;
+    botoes.forEach((b, i) => {
+      b.classList.toggle("sel", i === mes);
+      b.classList.toggle("hoje", i === mesHoje && ano === anoHoje);
+      b.setAttribute("aria-checked", i === mes ? "true" : "false");
+      b.tabIndex = i === mes ? 0 : -1;
+    });
+    ov.querySelector("#pc_prev").textContent = "Reunião · " + texto();
+  };
+  pinta();
+  document.body.appendChild(ov);
+  setTimeout(() => botoes[mes].focus(), 30);
+  return new Promise(res => {
+    const fecha = v => { ov.remove(); res(v); };
+    ov.querySelector("#pc_menos").onclick = () => { ano--; pinta(); };
+    ov.querySelector("#pc_mais").onclick = () => { ano++; pinta(); };
+    botoes.forEach((b, i) => { b.onclick = () => { mes = i; pinta(); }; });
+    ov.querySelector("#pc_nao").onclick = () => fecha(null);
+    ov.querySelector("#pc_ok").onclick = () => fecha(texto());
+    ov.addEventListener("mousedown", e => { if (e.target === ov) fecha(null); });
+    ov.addEventListener("keydown", e => {
+      if (e.key === "Escape") { e.preventDefault(); fecha(null); return; }
+      if (e.key === "Enter" && !e.target.closest(".pc-seta,#pc_nao")) { e.preventDefault(); fecha(texto()); return; }
+      const passo = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -4, ArrowDown: 4 }[e.key];
+      if (passo && e.target.classList.contains("pc-mes")) {
+        e.preventDefault();
+        mes = Math.min(11, Math.max(0, mes + passo)); pinta(); botoes[mes].focus();
+      }
+    });
+  });
+}
+function gerarPPTX() {
   toast("Gerando PowerPoint…");
   state.projects.forEach(p => { if (DivineExport.grupoDe(p) === "ativos") p.atualizado = hoje(); });   // "atualizado em" = data da geração (só em andamento; os demais preservam o registro)
   save();
