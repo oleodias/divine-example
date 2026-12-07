@@ -1394,24 +1394,24 @@ FULL:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAA+gAAAHUCAMAAACeWvIpAAADAFBM
     // campos: a caixa cresce com o texto (fonte 10,5 → 9,5 pt), em vez de vazar
     let fy = 3.08;
     for (const [lab, val] of [["FORNECEDOR(ES)", o.fornecedor || "—"], ["APROVAÇÃO", o.aprovacao || "—"]]) {
-      const cw = fw - pt(6);    // margens internas (pptxgenjs: [esq, dir, base, topo]) = 2, 4, 2, 10 pt
+      const cw = fw - pt(20);   // margens internas (pptxgenjs: [esq, dir, base, topo]) = 10, 10, 3, 3 pt
       let cf = 10.5;
       while (cf > FS_MIN && quebra(val, cw, "b", cf).length > 1) cf -= 0.5;
-      const nl = quebra(val, cw, "b", cf).length, ch = nl > 1 ? nl * pt(lsp(cf)) + pt(12) + 0.04 : 0.36;
+      const nl = quebra(val, cw, "b", cf).length, ch = nl > 1 ? nl * pt(lsp(cf)) + pt(6) + 0.08 : 0.36;
       s.addText(lab, { x: fx, y: fy, w: fw, h: 0.18, fontSize: 8, bold: true, color: C.MUTE, fontFace: FONT, margin: 0, charSpacing: 1, objectName: "av|2" });
-      s.addText(val, { shape: "roundRect", rectRadius: 0.055, x: fx, y: fy + 0.21, w: fw, h: ch, fill: { color: "FDFBF5" }, line: { color: C.LINE, width: 0.75 }, fontSize: cf, bold: true, color: C.CHOC2, align: "left", valign: "middle", margin: [2, 4, 2, 10], fontFace: FONT, objectName: "av|2",
+      s.addText(val, { shape: "roundRect", rectRadius: 0.055, x: fx, y: fy + 0.21, w: fw, h: ch, fill: { color: "FDFBF5" }, line: { color: C.LINE, width: 0.75 }, fontSize: cf, bold: true, color: C.CHOC2, align: "left", valign: "middle", margin: [10, 10, 3, 3], fontFace: FONT, objectName: "av|2",
         ...(nl > 1 ? { lineSpacing: lsp(cf) } : {}) });
       fy += 0.38 + ch;
     }
     // observações: usam o espaço restante; o que não couber vai para o slide de continuação
     s.addText("OBSERVAÇÕES SOBRE O ORÇAMENTO", { x: fx, y: fy + 0.02, w: fw, h: 0.18, fontSize: 8, bold: true, color: C.MUTE, fontFace: FONT, margin: 0, charSpacing: 1, objectName: "av|2" });
     const oh = 6.72 - (fy + 0.25);
-    const ow = fw - pt(12), ohT = oh - pt(19);   // margens internas [esq, dir, base, topo] = 6, 6, 6, 13 pt
+    const ow = fw - pt(19), ohT = oh - pt(12);   // margens internas [esq, dir, base, topo] = 13, 6, 6, 6 pt
     const paras = paraTexto(o.obs);
     let of = 10;
     while (of > FS_MIN && alturaParas(paras, ow, "r", of, lsp(of), 0) > ohT) of -= 0.5;
     const [cabe, resto] = divide(paras, ow, "r", of, lsp(of), 0, ohT + 0.001);
-    s.addText(cabe.length ? trechos(cabe, C.CHOC2) : "—", { shape: "roundRect", rectRadius: 0.07, x: fx, y: fy + 0.25, w: fw, h: oh, fill: { color: C.OBS_BG }, line: { color: C.OBS_LN, width: 0.75 }, fontSize: of, color: C.CHOC2, align: "left", valign: "top", margin: [6, 6, 6, 13], fontFace: FONT, objectName: "av|2",
+    s.addText(cabe.length ? trechos(cabe, C.CHOC2) : "—", { shape: "roundRect", rectRadius: 0.07, x: fx, y: fy + 0.25, w: fw, h: oh, fill: { color: C.OBS_BG }, line: { color: C.OBS_LN, width: 0.75 }, fontSize: of, color: C.CHOC2, align: "left", valign: "top", margin: [13, 6, 6, 6], fontFace: FONT, objectName: "av|2",
       ...(cabe.length ? { lineSpacing: lsp(of) } : {}) });
     s.addShape("rect", { x: fx, y: fy + 0.25, w: 0.055, h: oh, fill: { color: C.GOLDLT }, line: NOLINE, objectName: "av|2" });
 
