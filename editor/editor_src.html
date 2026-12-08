@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--FONTS-->
-<title>Divine P&D · Acompanhamento de Projetos</title>
+<title>Divine P&D · Acompanhamento de Projetos (Beta)</title>
 <style>
 :root{
   --choc:#3E2419; --choc2:#5A3A2A; --choc3:#7A5238; --gold:#C9932E; --goldlt:#E0A53A;
@@ -208,6 +208,14 @@ body{font-size:14.5px;-webkit-font-smoothing:antialiased;font-feature-settings:"
   background:linear-gradient(90deg,#B98322,#F6CB6B 50%,#B98322)}
 .tt h1{font-family:var(--serif);font-size:20px;font-weight:600;letter-spacing:.1px;line-height:1.15}
 .tt .sub{font-size:11px;color:#D9C3A1;letter-spacing:1.6px}
+/* faixa de fase (beta): parte do topo fixo, então a altura entra no --topo e o Portfólio continua cabendo na tela */
+.fase{background:rgba(0,0,0,.18);border-top:1px solid rgba(241,227,203,.10)}
+.fasein{max-width:1360px;margin:0 auto;padding:6px 24px;display:flex;align-items:center;gap:10px;
+  font-size:12.5px;line-height:1.4;color:#E9D8BC}
+.tagbeta{flex:none;font-size:10px;font-weight:800;letter-spacing:1.2px;line-height:1;color:var(--choc);
+  background:var(--goldlt);border-radius:4px;padding:4px 7px 3px}
+.fase .fcurto{display:none}
+@media(max-width:640px){.fase .flongo{display:none}.fase .fcurto{display:inline}.fasein{padding:6px 16px}}
 
 /* botões */
 .btn{font-size:13.5px;font-weight:600;letter-spacing:.1px;display:inline-flex;align-items:center;justify-content:center;gap:7px}
@@ -370,6 +378,7 @@ input.erro{border-color:#D9483B!important;box-shadow:0 0 0 3px rgba(217,72,59,.1
 .nerro{min-height:18px;font-size:12.5px;font-weight:600;color:#B23A2A;margin:10px 0 4px}
 .nfull{width:100%;height:44px;font-size:14.5px}
 .ndica{font-size:12px;color:var(--mute);text-align:center;margin-top:12px}
+.nbeta{display:flex;align-items:center;justify-content:center;gap:8px;font-size:12px;font-weight:600;color:var(--choc3);margin:2px 0 8px}
 .nlocal{display:block;margin:8px auto 0;color:var(--choc3)!important;font-size:12.5px}
 .nlocal[hidden]{display:none}
 .nopc{text-transform:none;letter-spacing:0;font-weight:500}
@@ -453,7 +462,12 @@ input.erro{border-color:#D9483B!important;box-shadow:0 0 0 3px rgba(217,72,59,.1
   <button class="btn ghost" onclick="document.getElementById('imp').click()">Importar dados</button>
   <input id="imp" type="file" accept="application/json" style="display:none" onchange="loadJSON(event)">
   <button class="btn primary" onclick="baixarPPTX()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg>Gerar PowerPoint</button>
-</div></div>
+</div>
+<!-- faixa de fase: sistema em testes (para tirar o beta: remover esta faixa, .nbeta no login, o título e o rodapé) -->
+<div class="fase" role="note"><div class="fasein"><span class="tagbeta">BETA</span>
+  <span class="flongo">Sistema em fase de testes. Encontrou algo para ajustar ou tem uma sugestão? Fale com a Isabele.</span>
+  <span class="fcurto">Sistema em testes. Sugestões: fale com a Isabele.</span></div></div>
+</div>
 
 <div class="wrap">
   <!-- ================= SIDEBAR ================= -->
@@ -569,7 +583,7 @@ input.erro{border-color:#D9483B!important;box-shadow:0 0 0 3px rgba(217,72,59,.1
 </div>
 
 <div class="foot">
-  <span>Divine Chocolates · P&D — Acompanhamento de Projetos</span>
+  <span>Divine Chocolates · P&D — Acompanhamento de Projetos · Versão beta</span>
   <span class="wm" id="wmFallback">Divine</span>
   <img id="logoFoot" alt="Divine" style="display:none;height:34px;width:auto">
 </div>

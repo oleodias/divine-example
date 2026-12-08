@@ -9,6 +9,9 @@ e gera, com um clique, a apresentação em PowerPoint da reunião de P&D.**
 
 [![Abrir o editor](https://img.shields.io/badge/▶_Abrir_o_editor-online-E0A33A?style=for-the-badge)](https://oleodias.github.io/divine-example/)
 [![Versão](https://img.shields.io/github/v/release/oleodias/divine-example?label=vers%C3%A3o&style=for-the-badge&color=4A2A1A)](../../releases/latest)
+![Status: beta](https://img.shields.io/badge/status-beta-E0A33A?style=for-the-badge)
+
+🧪 **Versão beta:** sistema em fase de testes com a equipe de P&D. Sugestões e ajustes: falar com a Isabele.
 
 ![HTML](https://img.shields.io/badge/HTML5-E34F26?logo=html5&logoColor=white)
 ![CSS](https://img.shields.io/badge/CSS3-1572B6?logo=css3&logoColor=white)
