@@ -213,6 +213,7 @@
       <form class="nlogin" onsubmit="return false">
         ${logo ? `<img src="${logo}" alt="Divine" class="nlogo">` : `<div class="nlogo-txt">Divine</div>`}
         <h2>Acompanhamento de Projetos</h2>
+        <p class="nbeta"><span class="tagbeta">BETA</span>Sistema em fase de testes</p>
         <p class="nsub">Entre com o seu e-mail e senha da equipe de P&amp;D.</p>
         <label class="fl" for="nl_email">E-mail</label>
         <input type="text" id="nl_email" autocomplete="username" inputmode="email" spellcheck="false">
