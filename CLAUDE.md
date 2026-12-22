@@ -94,8 +94,9 @@ Formato: `<tipo>(<escopo opcional>): <descrição>`
 - Projeto novo recebe o id no navegador (`_novo`) e é gravado na cópia ANTES do envio (evita duplicar).
 - Nunca testar contra o banco real com dados da equipe: use o Supabase simulado dos testes.
 - O build ajusta o `publicPath` do pacote UMD do supabase-js (ver `build_editor.js`).
-- `.github/workflows/supabase-ativo.yml` roda **todo dia** e faz uma **escrita real** (`public.manter_ativo()`)
+- `.github/workflows/supabase-ativo.yml` roda **a cada 4 horas** e faz 5 **escritas reais** (`public.manter_ativo()`)
   para o plano gratuito não pausar. Em 11/2026 pausou com um ping 2x/semana que só lia a hora.
+  Em 12/2026 veio aviso de pausa com 1 escrita por dia: o Supabase pede "algumas requisições por dia".
   O GitHub desliga agendamentos após 60 dias sem commits no repositório: um ping externo
   (ex.: cron-job.org chamando a mesma função) é a garantia extra.
 

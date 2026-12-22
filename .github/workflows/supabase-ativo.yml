@@ -1,11 +1,13 @@
 # Mantém o projeto Supabase ativo: o plano gratuito pausa após ~7 dias sem uso.
 # Em 11/2026 o projeto pausou mesmo com um ping 2x/semana que só lia a hora.
-# Agora: TODO DIA, uma escrita real no banco (função public.manter_ativo()).
+# Em 12/2026 chegou aviso de pausa mesmo com escrita real 1x/dia: o Supabase pede
+# "algumas requisições por dia" (docs: Project Pausing), não só uma.
+# Agora: a cada 4 horas, 5 escritas reais no banco (função public.manter_ativo()).
 # A chave usada é a pública (a mesma que já está no editor).
 name: Mantém o Supabase ativo
 on:
   schedule:
-    - cron: "17 13 * * *"   # todo dia, 10h17 em Brasília
+    - cron: "17 */4 * * *"   # a cada 4 horas (o GitHub pode atrasar ou pular alguma)
   workflow_dispatch:
 jobs:
   ping:
@@ -20,7 +22,16 @@ jobs:
           H=(-H "apikey: $KEY" -H "Content-Type: application/json")
           code=$(curl -sS -o resp.txt -w "%{http_code}" -X POST "$URL/rest/v1/rpc/manter_ativo" "${H[@]}" -d '{}' || echo 000)
           echo "manter_ativo → HTTP $code: $(cat resp.txt 2>/dev/null)"
-          if [ "$code" = "200" ]; then exit 0; fi
+          if [ "$code" = "200" ]; then
+            # mais 4 chamadas espaçadas; se alguma falhar, só avisa (a primeira já valeu)
+            for i in 2 3 4 5; do
+              sleep 10
+              c=$(curl -sS -o /dev/null -w "%{http_code}" -X POST "$URL/rest/v1/rpc/manter_ativo" "${H[@]}" -d '{}' || echo 000)
+              echo "chamada $i → HTTP $c"
+              if [ "$c" != "200" ]; then echo "::warning::Chamada $i respondeu HTTP $c."; fi
+            done
+            exit 0
+          fi
           if [ "$code" = "404" ]; then
             # banco ainda sem a função nova (script não rodado): usa o ping antigo
             echo "::warning::Função manter_ativo não encontrada — rode o supabase/schema.sql atualizado. Usando o ping antigo."

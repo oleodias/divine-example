@@ -161,7 +161,7 @@ As mudanças entram por *Pull Request* e cada versão estável recebe uma *tag*
 - Banco, regras de segurança e auditoria: `supabase/schema.sql` (rodar no SQL Editor; pode rodar de novo).
 - Usuários: cadastro público desligado — o administrador cria em *Authentication → Users*. No primeiro login,
   a pessoa preenche nome, setor e função (seção 8 do `schema.sql`) e, se for usuário novo, pode trocar a senha.
-- Plano gratuito pausa após 7 dias sem uso: `.github/workflows/supabase-ativo.yml` (todo dia) e um
+- Plano gratuito pausa após 7 dias sem uso: `.github/workflows/supabase-ativo.yml` (a cada 4 horas, 5 chamadas) e um
   agendamento externo (cron-job.org) chamam `manter_ativo()`.
 - Login e cópia local são guardados **por projeto**: trocar de projeto Supabase pede um novo login, sem
   misturar dados.
